@@ -1,0 +1,423 @@
+<!--
+  Placeholders to replace before release (search for "TODO" and "<OWNER>"):
+  1. <OWNER>              → your GitHub username / organization
+  2. Screenshots          → uncomment the image lines in the Screenshots section
+  3. Hero image (optional)→ top hero screenshot
+  4. Commercial contact   → email / purchase link (License & Pricing section)
+  5. Price figures        → the "TODO" cells in the pricing table
+-->
+
+<div align="center">
+
+**English** · [简体中文](README.md)
+
+# MacRPA
+
+**Give the repetitive stuff to a flow you drew once.**
+**把重复的事，交给一条画好的流程。**
+
+[![Version](https://img.shields.io/badge/version-0.1.0-emerald)]()
+[![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)]()
+[![Tests](https://img.shields.io/badge/tests-926%20passing-green)]()
+[![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](#license--pricing)
+
+**Visual automation workbench for macOS** — drag nodes onto a canvas and wire them
+into flows; record real actions, trigger by schedule / hotkey / webhook / email,
+and let AI build or fix flows for you. Runs locally, no server, no telemetry.
+
+[Download](#download) · [Features](#features) · [Tech Stack](#tech-stack) ·
+[License & Pricing](#license--pricing) · [Docs](#documentation)
+
+<!-- TODO: hero screenshot (1440×900 or larger, 2x Retina preferred) -->
+<!-- ![MacRPA main window](docs/screenshots/canvas.png) -->
+
+</div>
+
+---
+
+## Introduction
+
+MacRPA is an **RPA (robotic process automation) workbench** for macOS. It reads
+other apps' accessibility (AX) element trees, lets you wire "click, type, read
+tables, browser, AI" into a flow on a canvas, and hands execution to schedules,
+global hotkeys, webhooks or inbound email. Built with **Tauri 2 + Rust** — the
+installer is about 11 MB, no Electron, no telemetry, and your data never leaves
+your machine.
+
+| Item | Value |
+| --- | --- |
+| Current version | v0.1.0 |
+| Platform | macOS 13.0+ (Apple Silicon) |
+| Bundle ID | `com.macrpa.app` |
+| Available nodes | **116** (9 categories, plus 1 placeholder stub) |
+| Triggers | **7 trigger types** + `macrpa://` deep links |
+| MCP plugins | **22** one-click presets |
+| Installer size | ≈ 11 MB DMG (no Electron) |
+| Backend commands | 113 `#[tauri::command]` handlers |
+| Unit tests | **926** (all green via `cargo test --workspace`) |
+| Server / telemetry | None — fully local |
+| License | AGPL-3.0 + commercial dual license (see [License & Pricing](#license--pricing)) |
+
+---
+
+## Features
+
+### Highlights
+
+- **Visual orchestration**: drag nodes and wire them into graphs with branches,
+  merges, parallelism, loops and sub-flows; `$` variable completion, 50-step
+  undo/redo, auto-saved canvas positions, validation before saving
+- **Recording**: record real mouse/keyboard actions and generate a flow
+  automatically; checks Secure Input state before recording
+- **A real debugger**: breakpoints with conditional expressions and hit counts,
+  editable variables while paused, step / continue / run-from-any-node; plus a
+  **rehearsal mode** (parse-only, no side effects) for safe dry runs
+- **8 ways to start a flow**: manual, cron schedules (launchd), folder watches,
+  global hotkeys, webhooks, inbound email, login item, `macrpa://` deep links
+- **Local-first**: secrets in the macOS Keychain, flows / settings / history as
+  local files, OCR via the system Vision framework — fully offline
+- **Deep AI integration**: four model tiers (chat / image / video / embedding),
+  a conversational AI assistant that builds and repairs flows, and Agent loops
+  (observe → decide → act → deliver)
+- **Extensible**: 22 MCP plugin presets become canvas nodes in one click; define
+  custom nodes with a single JSON file
+
+### Nodes: 116 available (9 categories)
+
+| Category | Count | Examples |
+| --- | --- | --- |
+| UI automation | 11 | click, type text, read text, drag, find-image click, scroll, assert |
+| Data | 12 | set variable, compute, regex extract, JSON parse, table filter / sort / dedupe / group / join, database |
+| Control flow | 8 | condition, loop, parallel, wait-until, break / continue, agent routing |
+| System | 30 | open app, HTTP, WebSocket, SSH, shell, AppleScript, file ops, window management, screenshot, Spotlight, clipboard, power control, zip / unzip, folder diff |
+| Utilities | 13 | M3U8 download, QR code, random password, mock data, sensitive-word check, site check, site scraper |
+| AI | 15 | AI chat, AI image, AI video, OCR, vision click, batch table processing, agent (5 nodes), sub-agent, vector store, Baidu Translate |
+| Browser | 19 | open page, click, type, run JS, read page, extract tables, request interception, network capture, visual regression, cookies |
+| Human-in-the-loop | 6 | system notification, Bark push, webhook push (WeCom / Feishu / Slack), human takeover, email send / receive |
+| Extensions | 3 | sub-flow, MCP plugin call |
+
+> 117 entries in total: **116 usable** + 1 placeholder stub. Destructive nodes
+> (move to trash, empty trash, shut down, restart, log out, send email, …)
+> should be verified in rehearsal mode first.
+
+### Triggers
+
+| Trigger | Description |
+| --- | --- |
+| Manual | Run from the canvas, or start from any node |
+| Schedule | cron expressions (via launchd), with concurrency policy and retries |
+| Folder watch | Fires when a new file appears in a directory |
+| Global hotkey | System-wide shortcut to run a flow |
+| Webhook | Triggered by an HTTP callback |
+| Email | Watches an IMAP mailbox, matches by subject / sender |
+| Login item | Launches on login |
+| Deep link | `macrpa://` or `#flows/<id>` opens a flow directly |
+
+### AI
+
+- **Four model tiers**: chat / image / video / embedding, each with its own
+  endpoint, model and API key (OpenAI-compatible), with field-level fallback
+- **AI assistant**: build or modify flows in natural language, aware of the
+  current canvas; results are saved straight into the workspace folder
+- **Agent nodes**: observe → decide → act → deliver loops, sub-agent handoff
+  and memory
+- **Vision**: OCR (system Vision, offline), vision-based clicking, AI image /
+  video generation (requires the corresponding model)
+- **Baidu Translate**: general text translation and LLM translation nodes
+
+### MCP & extensions
+
+- **22 MCP plugin presets**: filesystem, memory, sqlite, office-excel / word /
+  pdf, time, markitdown, sequential-thinking, context7, git, fetch, firecrawl,
+  github, tavily, amap, lark, notion, playwright, chrome-devtools, puppeteer, …
+- Install from the plugin marketplace → test the connection → get an `mcp_call`
+  canvas node with editable parameters
+- **Custom nodes**: define a new node in a single JSON file; import / export
+  from Settings
+
+---
+
+## Screenshots
+
+<!-- TODO: uncomment and replace with actual paths -->
+<!-- ![Flow canvas](docs/screenshots/canvas.png) -->
+<!-- ![AI assistant](docs/screenshots/assistant.png) -->
+<!-- ![Element picker](docs/screenshots/app-picker.png) -->
+<!-- ![Command palette](docs/screenshots/command-palette.png) -->
+
+*(screenshots coming soon)*
+
+---
+
+## Download
+
+Grab [`MacRPA_0.1.0_aarch64.dmg`](https://github.com/<OWNER>/MacRPA/releases/latest/download/MacRPA_0.1.0_aarch64.dmg)
+from [Releases](https://github.com/<OWNER>/MacRPA/releases/latest) (Apple Silicon, macOS 13+).
+
+> **First launch**: the app is not notarized yet, so right-click → Open, or run
+> `xattr -cr /Applications/MacRPA.app` in a terminal. You only do this once —
+> in-app hot updates never re-trigger Gatekeeper.
+
+**After installing, grant three macOS permissions** (Accessibility / Screen
+Recording / Automation) — see the next section. The built-in Overview page walks
+you through troubleshooting and offers a "Restart App" button.
+
+---
+
+## System Requirements
+
+**Hard requirement**: macOS 13.0 or later, Apple Silicon (`aarch64`).
+
+> Prebuilt binaries are Apple Silicon only for now; there is no Intel build yet
+> (you can try building from source, but that path is untested).
+
+### Runtime dependencies
+
+| Dependency | Needed? | Notes |
+| --- | --- | --- |
+| Rust | ❌ no | You get a compiled `.app` |
+| Node.js 20+ | ⚠️ optional | Only for MCP plugins launched via `npx` (the three office plugins are compiled in) |
+| uv | ⚠️ optional | Only for Python-based MCP plugins |
+| Google Chrome / Edge | ⚠️ optional | Browser nodes in CDP mode (Safari uses the system WebDriver) |
+| ffmpeg | ⚠️ optional | Only for M3U8 segment merging / transcoding |
+
+Everything else (curl, openssl, osascript, sqlite3, mdfind, …) ships with macOS.
+
+---
+
+## Permissions (macOS)
+
+MacRPA needs three system permissions, **all of them**:
+
+| Permission | Purpose | Affected features |
+| --- | --- | --- |
+| **Accessibility** | Read UI element trees, synthesize mouse/keyboard (CGEvent) | All UI automation nodes, window management, agent |
+| **Screen Recording** | Screen capture for image matching, OCR, vision | Screenshot, find-image click, OCR, vision click |
+| **Automation** | Control other apps via Apple Events | AppleScript, Shortcuts, some email / Office operations |
+
+**Key points**:
+
+- You are authorizing the installed **`MacRPA.app` itself** — not Terminal, not `node`
+- Screen Recording takes effect **only after restarting the app** (the system
+  decides once per process launch); restarting is also recommended after
+  re-granting Accessibility
+- Each permission is checked with both the system API and a **cross-process
+  capability probe**; the Overview → "Permission diagnostics" page shows the
+  raw verdicts
+- Once denied, macOS never asks again — enable it manually in
+  System Settings → Privacy & Security (the app offers a direct button)
+
+**Why must I re-grant permissions after every install?**
+The app is currently ad-hoc signed, so its signature fingerprint (CDHash)
+changes with every build, while macOS permission records (TCC) are bound to the
+old fingerprint. This is a platform mechanism, not a bug. Sign with a stable
+code-signing certificate and the problem goes away: `npm run sign:app`.
+
+---
+
+## Tech Stack
+
+### Architecture
+
+```
+MacRPA
+├── src/                    Frontend (React 18 + TypeScript + Vite)
+│   ├── views/              Flow library, overview, recorder, schedules, market, settings…
+│   ├── views/canvas/       Canvas (React Flow) / node rendering / inspector / file tree
+│   ├── components/         Sheets, command palette, variable completion, AI assistant…
+│   └── lib/                API layer, node catalog (single source of truth), i18n
+├── src-tauri/              Tauri 2 shell + 113 #[tauri::command] handlers
+└── crates/
+    ├── macrpa-core/        Flow model, execution engine, expressions, AI, browser, MCP, templates, scheduling
+    ├── macrpa-platform/    AX, screenshots, CGEvent, permission checks, AppKit bridges, Keychain FFI
+    ├── macrpa-ax/          Element-tree snapshots & stable selectors (scored locators)
+    └── macrpa-office/      Excel / Word / PDF processing
+```
+
+### Choices
+
+| Layer | Choice | Notes |
+| --- | --- | --- |
+| Frontend | React 18.3 + TypeScript 5.6 | Built with Vite 5 |
+| Canvas | `@xyflow/react` (React Flow 12) | Custom nodes, edge validation, zoom/pan |
+| Styling | Tailwind CSS 4 + Radix UI | shadcn-style components (cva / tailwind-merge / cmdk / sonner / lucide-react) |
+| Animation | `motion` | Panel and status transitions; degrades under `prefers-reduced-motion` |
+| Desktop shell | **Tauri 2** (WKWebView + Rust backend) | No Electron; official deep-link / updater / process plugins |
+| Rust workspace | Rust (edition 2021), 4 crates | See crate table below |
+| Storage | Local JSON (`~/Library/Application Support/MacRPA/`) | Flows, settings, run history, vector store, custom nodes |
+| Secrets | macOS Keychain (hand-written SecItem FFI) | API keys never stored in plaintext |
+| Browser automation | Chrome / Edge via **CDP**; Safari via `safaridriver` | 19 browser nodes share one session |
+| OCR | System Vision framework | Offline — images are never uploaded |
+| AI APIs | OpenAI-compatible endpoints | Four configurable tiers (chat / image / video / embedding) |
+| Updates | `tauri-plugin-updater` + **minisign signature verification** | In-place replace after verification; Gatekeeper is not re-triggered |
+| i18n | Hand-rolled lightweight i18n | Chinese / English |
+
+### Rust crates
+
+| Crate | Responsibility |
+| --- | --- |
+| `macrpa-core` | Flow model, execution engine (condition / loop / parallel / sub-flow / agent), hand-written expression engine, scheduling, AI chat / image / video / embedding, browser (CDP + WebDriver), MCP client, templates, Baidu Translate |
+| `macrpa-platform` | Accessibility (AX), screenshots (CoreGraphics / CGWindowList), CGEvent input synthesis, TCC permission checks & repair, AppKit bridges, Keychain FFI |
+| `macrpa-ax` | Element-tree snapshots, stable selectors (scored locating + self-healing) |
+| `macrpa-office` | Excel / Word / PDF read & write |
+
+Notable Rust dependencies: `reqwest 0.12`, `tokio`, `serde / serde_json`,
+`tungstenite` (WebSocket), `image` (template matching), `qrcode`,
+`aes / cbc` (HLS decryption), `md-5` (translate signing), `core-foundation`
+(Keychain).
+
+---
+
+## Building from Source
+
+```bash
+# Prereqs: Rust 1.80+, Node.js 20+
+git clone https://github.com/<OWNER>/MacRPA.git
+cd MacRPA
+npm install
+
+npm run tauri:dev      # dev mode (with the Rust backend)
+npm run tauri:build    # bundle .app / .dmg
+npm run check          # node inventory / docs sync / TS types — full validation
+cargo test --workspace # 926 unit tests
+```
+
+Other useful commands:
+
+```bash
+npm run dev            # frontend hot reload only (mock data in the browser)
+npm run audit:nodes    # per-node availability audit (deps, permissions, config)
+npm run icon:make -- icon.png   # generate the full app icon set from a square source
+npm run sign:app       # sign the .app with a stable certificate (ends permission re-grants)
+```
+
+---
+
+## Testing & Validation
+
+| Item | Result |
+| --- | --- |
+| Unit tests | **926 passing** (core 749 / app 123 / platform 48 / ax 2 / office 4; 11 ignored) |
+| `npm run check` | Node inventory, node parameter docs, docs sync, TS types |
+| `npm run audit:nodes` | Per-node availability audit (deps, permissions, config) |
+
+---
+
+## Hot Updates
+
+The app checks for updates on launch and verifies each package with a
+**minisign signature** (independent of Apple's signing) before replacing
+`/Applications/MacRPA.app` in place. Flows and settings survive, and Gatekeeper
+is not re-triggered. Release process: [docs/热更新指南.md](docs/热更新指南.md).
+
+---
+
+## Known Limitations
+
+1. **Screenshots on macOS 26 (Tahoe)**: the system capture API changed; captures
+   may contain only the wallpaper and menu bar. Mitigation: re-grant Screen
+   Recording and restart the app; if it persists, use the "browser screenshot"
+   node or run on macOS 15 or earlier
+2. **Secure Input**: global keyboard listening silently stops while a password
+   field / 1Password is active (the recorder checks before starting)
+3. **Browser nodes share one session**: the 19 browser nodes drive a single
+   browser instance; use the "switch tab" node to change tabs
+4. **Rehearsal-mode exceptions**: "wait" / "wait until" still really wait in
+   rehearsal mode (otherwise timing flows cannot be validated)
+5. **Agent nodes are expensive**: agent loops call the model repeatedly — watch
+   your quota and loop limits
+6. **Intel Macs**: no prebuilt package yet
+
+---
+
+## License & Pricing
+
+MacRPA is **dual-licensed**: AGPL-3.0 + commercial (full text in [LICENSE](LICENSE)):
+
+| License | Intended for | Price | What you get |
+| --- | --- | --- | --- |
+| **Personal** | Individuals, non-commercial use | **Free** | Use, modify and redistribute under AGPL-3.0; if you offer it as a network service, you must open-source your modifications under AGPL-3.0 |
+| **Team** | Internal business use by a company / team | **TODO** (priced by team size) | Commercial license — no AGPL-3.0 copyleft obligations |
+| **Enterprise** | Organization-wide deployment, commercial offerings | **TODO** (priced by scope; terms negotiable) | Commercial license with custom terms |
+
+> ⚠️ "TODO" cells are placeholders and will be replaced with final pricing before release.
+
+**Terms**:
+
+- The two licensing options are **mutually exclusive** — pick one
+- The free tier is strictly "personal + non-commercial"; any company, team or
+  organization using it for business **must purchase a commercial license**
+- A commercial license removes the AGPL-3.0 open-source obligations
+- When redistributing, keep the copyright notice and the full license text
+  intact; do not remove or alter the original licensing information
+
+**Purchase / contact**: GitHub Issues (<!-- TODO: purchase link or contact email -->).
+
+---
+
+## FAQ
+
+**Why must I re-grant permissions after every install?**
+The app is ad-hoc signed, so its fingerprint (CDHash) changes with every build
+while macOS permission records (TCC) are bound to the old one. Signing with a
+stable certificate (`npm run sign:app`) ends the cycle.
+
+**Is my data uploaded anywhere?**
+No. Flows, settings and history live on your machine; secrets go to the macOS
+Keychain; there is zero telemetry. AI nodes only send requests to **the
+endpoints you configure yourself**.
+
+**Can I use it for free commercially?**
+No. The free tier is for personal, non-commercial use only. Companies and teams
+need a commercial license — see [License & Pricing](#license--pricing).
+
+**Do you support Intel Macs?**
+Prebuilt packages are Apple Silicon only for now. Building from source on Intel
+may work but is untested.
+
+**What format are flows in? Can they go into version control?**
+Flows are local JSON files inside your workspace folder — Git-friendly, with
+import / export and snapshot restore support.
+
+---
+
+## Documentation
+
+| Document | Contents |
+| --- | --- |
+| [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
+| [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
+| [docs/热更新指南.md](docs/热更新指南.md) | Keys, signing and the release process for auto-updates |
+| [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
+
+---
+
+## Contributing
+
+Issues and pull requests are welcome.
+
+<!-- TODO: CONTRIBUTING.md / code of conduct -->
+
+---
+
+## Disclaimer
+
+- This software is provided "AS IS", without warranty of any kind; use at your
+  own risk
+- Nodes such as "move to trash / empty trash / shut down / restart / log out /
+  send email / SSH / shell" are destructive or have external effects — **always
+  verify them in rehearsal mode first**
+- When using scraping / fetching nodes, respect the target site's robots.txt and
+  applicable laws
+- MacRPA is not affiliated with Apple Inc.; macOS and Safari are trademarks of
+  Apple Inc.
+
+---
+
+<div align="center">
+
+Copyright (c) 2026 MacRPA. All rights reserved.
+
+**English** · [简体中文](README.md)
+
+</div>

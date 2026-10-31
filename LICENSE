@@ -1,3 +1,54 @@
+MacRPA 双授权说明 / MacRPA Dual Licensing
+=========================================
+
+中文
+----
+Copyright (c) 2026 MacRPA. 保留所有权利。
+
+本软件采用**双授权**模式：
+
+1. **个人使用免费**：以个人、非商业目的使用本软件（包括修改与再分发），
+   遵循下方 **GNU Affero 通用公共许可证 v3.0（AGPL-3.0）** 的全部条款，免费使用。
+   若你基于本软件对外提供网络服务，同样适用 AGPL-3.0 的开源义务
+   （包括向使用者提供修改后的完整源代码）。
+
+2. **团队 / 商业使用需购买授权**：任何公司、团队、组织将其用于内部业务、
+   对外提供商业服务、或不想受 AGPL-3.0 开源义务约束的，必须向版权所有者
+   购买**商业授权**。商业授权去除 AGPL 的开源义务，按团队规模或使用范围计费。
+
+   商业授权联系：请通过仓库的 GitHub Issues 联系，或在项目主页查看联系方式。
+
+两种授权互斥，选择其一遵循即可。分发本软件时必须保留本声明与下方许可证全文，
+且不得移除或修改原有的版权与许可信息。
+
+English
+-------
+Copyright (c) 2026 MacRPA. All rights reserved.
+
+This software is **dual-licensed**:
+
+1. **Free for personal use**: use, modify and redistribute for personal,
+   non-commercial purposes under the terms of the **GNU Affero General Public
+   License v3.0 (AGPL-3.0)** below. If you offer it as a network service,
+   the AGPL-3.0 source-disclosure obligations apply to your modifications.
+
+2. **Team / commercial use requires a paid license**: any company, team or
+   organization using it for business, offering it commercially, or wishing to
+   escape the AGPL-3.0 open-source obligations must obtain a **commercial
+   license** from the copyright holder, billed per team size or scope.
+
+   For commercial licensing, reach out via GitHub Issues or the contact listed
+   on the project page.
+
+The two options are mutually exclusive — pick one. When redistributing, keep
+this notice and the full license text below intact; do not remove or alter the
+original copyright and licensing information.
+
+==========================================================================
+以下为 GNU Affero 通用公共许可证 v3.0 官方全文（英文原版，具有法律效力）。
+The following is the official AGPL-3.0 text (English, legally binding).
+==========================================================================
+
                     GNU AFFERO GENERAL PUBLIC LICENSE
                        Version 3, 19 November 2007
 
@@ -633,8 +684,8 @@ the "copyright" line and a pointer to where the full notice is found.
     Copyright (C) <year>  <name of author>
 
     This program is free software: you can redistribute it and/or modify
-    it under the terms of the GNU Affero General Public License as published
-    by the Free Software Foundation, either version 3 of the License, or
+    it under the terms of the GNU Affero General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
     (at your option) any later version.
 
     This program is distributed in the hope that it will be useful,
