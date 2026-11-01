@@ -35,6 +35,10 @@ const MAX_CONNS: usize = 32;
 const IO_TIMEOUT: Duration = Duration::from_secs(60);
 const CHUNK: usize = 64 * 1024;
 
+/// 共享页左上角 logo / favicon 用的应用图标（与 README 同源的圆角版）。
+/// 构建期内嵌进二进制：LAN 页面零外部依赖，浏览器缓存一天。
+const ICON_PNG: &[u8] = include_bytes!("../assets/icon.png");
+
 /// 一次共享会话的对外信息。
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -449,6 +453,19 @@ fn handle_conn(mut stream: TcpStream, roots: &[Root], downloads: &AtomicU64, tok
         return;
     }
 
+    // 应用图标：页内 logo 和 favicon 都指向它（token 前缀已在上一步校验）
+    if rest == "icon.png" {
+        let _ = send_bytes(
+            &mut stream,
+            "200 OK",
+            "image/png",
+            ICON_PNG,
+            head,
+            &[("Cache-Control", "public, max-age=86400".to_string())],
+        );
+        return;
+    }
+
     // /f/<id>/<相对路径> 下载；/d/<id>/<相对路径> 浏览目录
     let mut it = rest.splitn(3, '/');
     let kind = it.next().unwrap_or("");
@@ -847,8 +864,7 @@ const PAGE_CSS: &str = "body{font-family:-apple-system,BlinkMacSystemFont,'PingF
 margin:0;background:#f5f5f7;color:#1d1d1f;-webkit-font-smoothing:antialiased}\
 .wrap{max-width:720px;margin:0 auto;padding:28px 18px 40px}\
 .hero{display:flex;align-items:center;gap:10px;margin-bottom:4px}\
-.logo{width:30px;height:30px;border-radius:9px;background:#0a84ff;color:#fff;\
-display:grid;place-items:center;font-weight:700;font-size:15px}\
+.logo{width:30px;height:30px;border-radius:9px;display:block}\
 h1{font-size:19px;margin:0}\
 .sub{color:#86868b;font-size:12.5px;margin:2px 0 18px}\
 .card{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(0,0,0,.07);overflow:hidden}\
@@ -868,12 +884,13 @@ background:#f2f2f7;flex:0 0 34px}\
 .badge{display:inline-block;background:#f2f2f7;color:#6e6e73;border-radius:5px;\
 font-size:10.5px;padding:1px 6px;margin-left:6px}";
 
-fn shell(title: &str, body: &str) -> String {
+fn shell(title: &str, token: &str, body: &str) -> String {
     format!(
         "<!DOCTYPE html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">\
 <meta name=\"viewport\" content=\"width=device-width,initial-scale=1,viewport-fit=cover\">\
-<title>{}</title><style>{PAGE_CSS}</style></head><body><div class=\"wrap\">\
-<div class=\"hero\"><div class=\"logo\">R</div><h1>MacRPA 文件共享</h1></div>\
+<title>{}</title><link rel=\"icon\" type=\"image/png\" href=\"/s/{token}/icon.png\">\
+<style>{PAGE_CSS}</style></head><body><div class=\"wrap\">\
+<div class=\"hero\"><img class=\"logo\" src=\"/s/{token}/icon.png\" alt=\"MacRPA\"><h1>MacRPA 文件共享</h1></div>\
 <div class=\"sub\">同一局域网内可直接打开 · 只读</div>{}</div></body></html>",
         esc(title),
         body
@@ -913,6 +930,7 @@ fn render_index(roots: &[Root], token: &str, downloads: u64) -> String {
     };
     shell(
         "文件共享",
+        token,
         &format!(
             "<div class=\"card\">{rows}</div><div class=\"foot\">{foot}</div>"
         ),
@@ -991,6 +1009,7 @@ fn render_dir(root: &Root, rel: &str, dir: &Path, token: &str) -> String {
     }
     shell(
         &root.name,
+        token,
         &format!(
             "<div class=\"card\"><div class=\"crumb\">{crumbs}</div>{rows}</div>\
 <div class=\"foot\">只读共享 · 点文件即可下载 / 预览</div>"

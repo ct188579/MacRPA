@@ -414,6 +414,15 @@ pub fn screen_probe_reset() {
     }
 }
 
+/// 内容级否决：探测**确证**系统正在抹掉别人的窗口标题。
+///
+/// 这种状态下 preflight 就算亮着也拿不到内容——截图只会得到一张壁纸
+/// （macOS 15 的授权记录陈旧 / 月度复核失效时出现）。截图前查这一条，
+/// 把「静默的壁纸图」变成明确的权限错误。
+pub fn screen_capture_content_blocked() -> bool {
+    screen_probe_cached() == ScreenProbe::Denied
+}
+
 /// `CGPreflightScreenCaptureAccess()` 的原始答案。
 ///
 /// 它只认"跟当前二进制签名指纹对得上"的那条 TCC 记录，所以重新打包之后

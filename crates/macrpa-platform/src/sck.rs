@@ -15,7 +15,7 @@
 //!   block 自身里，要写在堆上的共享 cell——所有拷贝里保存的是同一个指针。
 //! - 权限：屏幕录制（TCC）。先 `CGPreflightScreenCaptureAccess`，
 //!   没授权就主动请求一次，仍失败则给出"去哪授权"的明确指引。
-//! - macOS 14 以下没有 `SCScreenshotManager`，调用方按类是否存在回退 CLI。
+//! - 只在 macOS 26+ 启用（26 以下 CLI 表现正确，没必要冒手写绑定的险）。
 
 use std::ffi::{c_char, c_void, CStr, CString};
 use std::path::Path;
@@ -101,9 +101,6 @@ fn msg_id2(obj: Id, s: &str, a: Id, b: Id) -> Id {
 }
 fn msg_f64(obj: Id, s: &str) -> f64 {
     send!(extern "C" fn(Id, Id) -> f64, obj, s)
-}
-fn msg_i64(obj: Id, s: &str) -> i64 {
-    send!(extern "C" fn(Id, Id) -> i64, obj, s)
 }
 fn msg_void_f64(obj: Id, s: &str, a: f64) {
     send!(extern "C" fn(Id, Id, f64), obj, s, a)
@@ -214,22 +211,50 @@ unsafe fn call_and_wait(
 
     // 等回调。超时不代表没回调（可能还在排队），但流程不能被无限挂死。
     let waited = dispatch_semaphore_wait((*cell).sem, wait_secs * 1_000_000_000);
-    let out = ((*cell).a, (*cell).b);
-    drop(Box::from_raw(cell));
-
     if waited != 0 {
+        // 超时后回调仍可能晚到并写 cell——故意泄漏这个 24 字节的槽，
+        // 让晚到的回调写到合法内存。比 use-after-free 安全得多。
         return Err(CoreError::Other(format!(
             "ScreenCaptureKit {wait_secs} 秒内没有回调，截屏超时"
         )));
     }
+    let out = ((*cell).a, (*cell).b);
+    drop(Box::from_raw(cell));
     Ok(out)
 }
 
 // ---------------------------------------------------------------- 对外接口
 
-/// 当前系统是否具备走原生路径的条件（macOS 14+ 的 SCScreenshotManager）。
+#[repr(C)]
+#[allow(dead_code)] // minor/patch 按 NSOperatingSystemVersion 完整结构体接收，暂不读
+struct OsVersion {
+    major: usize,
+    minor: usize,
+    patch: usize,
+}
+
+/// macOS 大版本。读不到按 0（→ 不走 SCK，回退 CLI）。
+fn macos_major() -> u64 {
+    let Some(pi) = class("NSProcessInfo").map(|cls| msg_id(cls, "processInfo")) else {
+        return 0;
+    };
+    if pi.is_null() {
+        return 0;
+    }
+    // NSOperatingSystemVersion 是 3 个 NSInteger 的结构体（24 字节，sret 返回）
+    let v: OsVersion = send!(extern "C" fn(Id, Id) -> OsVersion, pi, "operatingSystemVersion");
+    v.major as u64
+}
+
+/// 是否走 SCK 原生截屏：**只在 macOS 26+**。
+///
+/// 26 以下 `screencapture` CLI 表现正确且久经考验；SCK 这套手写绑定一炸就是
+/// ObjC 异常穿透 Rust 直接 abort 整个 App（2026-11-01 闪退事故），旧系统
+/// 没有理由陪绑。26 上 CLI 只能截到壁纸，才必须走 SCK。
 pub fn available() -> bool {
-    class("SCScreenshotManager").is_some() && class("SCStreamConfiguration").is_some()
+    macos_major() >= 26
+        && class("SCScreenshotManager").is_some()
+        && class("SCStreamConfiguration").is_some()
 }
 
 /// 屏幕录制权限是否已授予（不弹窗）。
@@ -256,6 +281,11 @@ unsafe fn capture_png_inner(path: &Path, region: Option<Rect>) -> Result<(), Cap
         if !crate::permission::screen_recording_granted() {
             return Err(CaptureError::PermissionDenied);
         }
+    }
+    // 内容级否决：探测确证系统在抹标题（记录陈旧 / 月度复核失效）时，
+    // SCK 拿到的也只是壁纸帧，提前拦下来。
+    if crate::permission::screen_capture_content_blocked() {
+        return Err(CaptureError::PermissionDenied);
     }
 
     let pool = objc_autoreleasePoolPush();
@@ -320,9 +350,10 @@ unsafe fn capture_with_pool(
         msg_id(class("SCStreamConfiguration").expect("SCStreamConfiguration"), "alloc"),
         "init",
     );
+    // 缩放比走 display.rs 的既有封装，不要在引擎线程上摸 NSScreen.mainScreen
+    // （AppKit 主线程专属 API，离主线程调用是未定义行为）。
     let scale = {
-        let screen = msg_id(class("NSScreen").expect("NSScreen"), "mainScreen");
-        let f = if screen.is_null() { 2.0 } else { msg_f64(screen, "backingScaleFactor") };
+        let f = crate::display::main_display_scale();
         if f < 1.0 { 2.0 } else { f }
     };
     let (w, h) = match region {
@@ -330,13 +361,16 @@ unsafe fn capture_with_pool(
             msg_void_rect(config, "setSourceRect:", r.origin.x, r.origin.y, r.size.width, r.size.height);
             (r.size.width, r.size.height)
         }
-        None => (
-            msg_i64(display, "width") as f64,
-            msg_i64(display, "height") as f64,
-        ),
+        // ⚠ SCDisplay.width/height 是 CGFloat：arm64 上浮点返回值在 d0 寄存器，
+        // 按整数读（x0）拿到的是寄存器残留（通常是 self 指针，量级 ~1e14）。
+        // 曾经因此把 setWidth: 传成天文数字，SCK 内部抛 ObjC 异常——
+        // Rust 接不住 ObjC 异常，整个 App 直接闪退。
+        None => (msg_f64(display, "width"), msg_f64(display, "height")),
     };
-    if w <= 0.0 || h <= 0.0 {
-        return Err(CaptureError::Failed("显示器尺寸异常".into()));
+    // 兜底防线：无论上游读出什么，绝不把离谱尺寸交给 SCK 去分配显存。
+    let sane = |v: f64| v.is_finite() && v > 0.0 && v <= 16384.0;
+    if !sane(w) || !sane(h) {
+        return Err(CaptureError::Failed(format!("显示器尺寸异常：{w}×{h}")));
     }
     msg_void_f64(config, "setWidth:", w * scale);
     msg_void_f64(config, "setHeight:", h * scale);
@@ -418,10 +452,37 @@ unsafe fn write_png(image: &Id, path: &Path) -> Result<(), CaptureError> {
 mod tests {
     use super::*;
 
-    /// 本机是 macOS 14+（构建目标），类必须存在——不存在说明判旧逻辑会误走 CLI。
+    /// 门控与系统版本一致：26+ 必须具备 SCK 类；26 以下一律回退 CLI。
     #[test]
-    fn sck_classes_are_present() {
-        assert!(available(), "SCScreenshotManager / SCStreamConfiguration 应该存在");
+    fn sck_gate_matches_os() {
+        let v = macos_major();
+        if v >= 26 {
+            assert!(available(), "macOS {v} 应走 SCK 原生路径");
+        } else {
+            assert!(!available(), "macOS {v} 不应走 SCK（应回退 CLI 路径）");
+        }
+    }
+
+    /// 真机冒烟：绕过版本门控直接调一次 SCK 截屏落盘。
+    /// 平时跳过（需要屏幕录制权限，且测试二进制的 TCC 授权与主程序独立）。
+    /// 验证 SCK 绑定时跑：
+    ///   cargo test -p macrpa-platform -- --ignored --nocapture sck_real_capture_smoke
+    /// 成功后 `open /tmp/macrpa-sck-smoke.png` 目视确认里面有应用窗口。
+    #[test]
+    #[ignore]
+    fn sck_real_capture_smoke() {
+        let path = std::path::Path::new("/tmp/macrpa-sck-smoke.png");
+        let _ = std::fs::remove_file(path);
+        match capture_png(path, None) {
+            Ok(()) => println!(
+                "✓ SCK 截屏成功：{} —— open 目视确认里面有应用窗口（而非只有壁纸）",
+                path.display()
+            ),
+            Err(CaptureError::PermissionDenied) => {
+                panic!("先在系统设置授予屏幕录制权限（测试二进制需要单独授权），重启终端再试");
+            }
+            Err(e) => panic!("SCK 截屏失败：{e}"),
+        }
     }
 
     #[test]

@@ -330,10 +330,11 @@ is not re-triggered.
 
 ## Known Limitations
 
-1. **Screenshots on macOS 26 (Tahoe)**: the system capture API changed; captures
-   may contain only the wallpaper and menu bar. Mitigation: re-grant Screen
-   Recording and restart the app; if it persists, use the "browser screenshot"
-   node or run on macOS 15 or earlier
+1. **Screenshots on macOS 26 (Tahoe)**: the legacy capture APIs only get the
+   wallpaper there, so macOS 26+ uses ScreenCaptureKit natively (older versions
+   keep using `screencapture`, which behaves fine). The SCK binding passed a
+   real-machine regression on macOS 15; Tahoe-specific testing is limited —
+   file an Issue if anything looks off
 2. **Secure Input**: global keyboard listening silently stops while a password
    field / 1Password is active (the recorder checks before starting)
 3. **Browser nodes share one session**: the 19 browser nodes drive a single

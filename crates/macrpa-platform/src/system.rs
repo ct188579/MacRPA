@@ -158,6 +158,9 @@ fn post_media_key(keycode: i64) -> CoreResult<()> {
         CGEventPost(0, down); // 0 = kCGHIDEventTap
         CFRelease(down);
         let up = CGEventCreateKeyboardEvent(std::ptr::null(), keycode, false);
+        if up.is_null() {
+            return Err(CoreError::Other("CGEventCreateKeyboardEvent 失败".into()));
+        }
         CGEventPost(0, up);
         CFRelease(up);
     }

@@ -89,8 +89,9 @@ fn msg_u64(obj: Id, sel: &str) -> u64 {
     send!(extern "C" fn(Id, Id) -> u64, obj, sel)
 }
 
-fn msg_f32(obj: Id, sel: &str) -> f32 {
-    send!(extern "C" fn(Id, Id) -> f32, obj, sel)
+/// CGFloat 返回值（f64，走 d0 寄存器）。读 f32 之类更窄的类型只会截到垃圾。
+fn msg_f64(obj: Id, sel: &str) -> f64 {
+    send!(extern "C" fn(Id, Id) -> f64, obj, sel)
 }
 
 fn msg_i8_1(obj: Id, sel: &str, a: i8) {
@@ -293,7 +294,9 @@ unsafe fn recognize_inner(
             Some(t) if !t.trim().is_empty() => t,
             _ => continue,
         };
-    let confidence = msg_f32(best, "confidence");
+    // ⚠ VNConfidence 是 CGFloat（f64，返回值在 d0）：按 f32 读只会拿到
+    // d0 低 32 位的垃圾。这里按 f64 收再转 f32 存进端口结构体。
+    let confidence = msg_f64(best, "confidence") as f32;
         let rect = msg_rect(obs, "boundingBox");
     lines.push(OcrLine {
             text,

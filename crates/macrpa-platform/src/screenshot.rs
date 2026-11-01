@@ -20,7 +20,7 @@ pub enum CaptureError {
     Failed(String),
     #[error("IO 错误：{0}")]
     Io(#[from] std::io::Error),
-    #[error("截图权限未授予（屏幕录制）")]
+    #[error("截图权限未授予（屏幕录制）：系统设置 → 隐私与安全性 → 屏幕录制 里勾选本 App，重启应用后生效")]
     PermissionDenied,
 }
 
@@ -44,6 +44,12 @@ pub fn capture_window(path: &Path, window_id: u32) -> Result<()> {
 }
 
 fn run_capture(path: &Path, region: Option<Rect>, window_id: Option<u32>) -> Result<()> {
+    // 内容级权限校验：未授权时 screencapture 也会 exit 0，但图里只有壁纸——
+    // 先探测一次，把「静默的壁纸图」变成明确的权限错误。
+    if super::permission::screen_capture_content_blocked() {
+        return Err(CaptureError::PermissionDenied);
+    }
+
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)?;
     }
@@ -95,8 +101,8 @@ pub fn temp_capture_path() -> PathBuf {
 
 // ---------------------------------------------------------------- 引擎端口
 
-/// 引擎用的截屏实现：macOS 14+ 走 ScreenCaptureKit 原生路径，
-/// 旧系统（没有 `SCScreenshotManager`）回退 `screencapture` CLI。
+/// 引擎用的截屏实现：macOS 26+ 走 ScreenCaptureKit 原生路径（那里 CLI 已废），
+/// 26 以下回退久经考验的 `screencapture` CLI。
 ///
 /// 不在原生失败时静默回退 CLI：macOS 26 上 CLI 只能截到壁纸，
 /// 一张"看起来成功其实没内容"的截图比明确报错更坑。
