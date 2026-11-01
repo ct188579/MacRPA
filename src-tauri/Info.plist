@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!--
+      权限用途描述。Tauri 会把这份文件合并进生成的 Info.plist。
+
+      这些键不是「锦上添花」：
+      · NSAppleEventsUsageDescription 缺失时，App 一旦发送 Apple Event
+        会被 TCC 直接终止（不是返回错误，是崩溃），AppleScript / 快捷指令
+        / 邮件触发这几条链路都发不了事件。
+      · 三个文件夹描述缺失时系统仍会弹窗，但提示文案是通用的，
+        而且部分系统版本会直接拒绝访问。
+      屏幕录制与辅助功能不需要用途描述（系统用固定文案）。
+    -->
+
+    <key>NSAppleEventsUsageDescription</key>
+    <string>MacRPA 需要控制其他应用来完成自动化流程，例如运行 AppleScript、调用快捷指令、收发邮件。</string>
+
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>MacRPA 需要读写「桌面」上的文件来完成文件操作类节点。</string>
+
+    <key>NSDocumentsFolderUsageDescription</key>
+    <string>MacRPA 需要读写「文稿」里的文件来完成文件操作类节点。</string>
+
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>MacRPA 需要读写「下载」里的文件，用于下载、整理与解压类流程。</string>
+
+    <key>NSRemovableVolumesUsageDescription</key>
+    <string>MacRPA 需要访问外接磁盘或 U 盘上的文件。</string>
+
+    <key>NSNetworkVolumesUsageDescription</key>
+    <string>MacRPA 需要访问局域网共享卷上的文件。</string>
+</dict>
+</plist>

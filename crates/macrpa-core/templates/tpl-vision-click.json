@@ -1,0 +1,48 @@
+{
+  "id": "tpl-vision-click",
+  "name": "看图找按钮 → 点击",
+  "version": 1,
+  "description": "AX 认不出的自绘界面（游戏、Electron、Canvas）用 AI 看图兜底：截图交给多模态模型，找到就点下去。需要支持图片输入的模型。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "look",
+      "label": "看图找「提交」",
+      "type": "vision",
+      "prompt": "找到屏幕上蓝色的「提交」按钮，返回它的中心坐标",
+      "into": "hit",
+      "click": true,
+      "timeout_secs": 60
+    },
+    {
+      "id": "ok",
+      "label": "找到了吗？",
+      "type": "condition",
+      "left": "",
+      "op": "eq",
+      "right": "",
+      "expr": "$hit.found"
+    },
+    {
+      "id": "yes",
+      "label": "已点击",
+      "type": "notify",
+      "title": "已点击提交",
+      "body": "$hit.text"
+    },
+    {
+      "id": "no",
+      "label": "没找到",
+      "type": "notify",
+      "title": "没找到按钮",
+      "body": "确认目标窗口在前台，或把描述改得更具体"
+    }
+  ],
+  "edges": [
+    { "from": "look", "to": "ok" },
+    { "from": "ok", "to": "yes", "label": "true" },
+    { "from": "ok", "to": "no", "label": "false" }
+  ],
+  "entry": "look",
+  "triggers": [{ "type": "manual" }]
+}

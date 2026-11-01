@@ -1,0 +1,11 @@
+[package]
+name = "spike"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+macrpa-core = { workspace = true }
+macrpa-ax = { workspace = true }
+macrpa-platform = { workspace = true }
+serde_json = { workspace = true }

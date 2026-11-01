@@ -1,0 +1,47 @@
+# Rust
+/target
+/target-app
+**/*.rs.bk
+
+# Node
+node_modules/
+dist/
+
+# Tauri 构建产物
+src-tauri/target/
+src-tauri/gen/schemas/
+
+# macOS
+.DS_Store
+*.dmg
+
+# 日志
+*.log
+npm-debug.log*
+
+# 编辑器
+.vscode/
+.idea/
+
+# 构建/沙箱临时产物
+vite.config.ts.timestamp-*.mjs
+target-app*/
+
+# 签名私钥：任何位置都不入库（正常放在 ~/.tauri/，本来就在仓库外）
+*.key
+*.pem
+*.p12
+*.mobileprovision
+
+# AI 协作工具的本地记忆与设计草稿（含内部讨论，不对外）
+.workbuddy/
+.workbuddy-ai/
+.oil-ui/
+
+# 内部文档：立项分析 / 竞品拆解 / 上线评估，开源版不发布
+MAC_RPA_功能分析与技术可行性.md
+docs/WebRPA_借鉴分析.md
+docs/上线评估报告-*.md
+
+# TS 增量构建缓存
+*.tsbuildinfo

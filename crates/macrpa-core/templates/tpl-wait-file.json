@@ -1,0 +1,37 @@
+{
+  "id": "tpl-wait-file",
+  "name": "等文件生成再通知",
+  "version": 1,
+  "description": "盯一个路径，文件一出现就往下走，最多等 5 分钟。比固定 sleep 稳：快机器不白等，慢机器不超时。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "target",
+      "label": "要等的文件",
+      "type": "set_var",
+      "name": "target",
+      "value": { "type": "str", "value": "~/Downloads/报表.xlsx" }
+    },
+    {
+      "id": "wait",
+      "label": "等它出现",
+      "type": "wait_until",
+      "expr": "file_exists($target)",
+      "timeout_ms": 300000,
+      "interval_ms": 2000
+    },
+    {
+      "id": "tell",
+      "label": "通知已就绪",
+      "type": "notify",
+      "title": "文件已就绪",
+      "body": "$target"
+    }
+  ],
+  "edges": [
+    { "from": "target", "to": "wait" },
+    { "from": "wait", "to": "tell" }
+  ],
+  "entry": "target",
+  "triggers": [{ "type": "manual" }]
+}

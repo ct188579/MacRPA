@@ -1,0 +1,50 @@
+{
+  "id": "tpl-web-table",
+  "name": "网页表格采集 → Excel",
+  "version": 2,
+  "description": "打开网页，把列表里的标题和链接抽成表格存到下载目录。换成你要的网址和 CSS 选择器就能复用到别的站点。需要在「插件市场」装上内置的「Excel 表格」插件。",
+  "variables": [],
+  "nodes": [
+    { "id": "open", "label": "打开浏览器", "type": "browser_open", "headless": false, "port": 9222 },
+    {
+      "id": "go",
+      "label": "访问 Hacker News",
+      "type": "browser_navigate",
+      "url": "https://news.ycombinator.com",
+      "timeout_ms": 20000
+    },
+    {
+      "id": "grab",
+      "label": "抽取标题与链接",
+      "type": "browser_extract",
+      "row": ".athing",
+      "columns": "标题: .titleline > a\n链接: .titleline > a @href",
+      "into": "rows",
+      "limit": 30
+    },
+    {
+      "id": "save",
+      "label": "写入 Excel",
+      "type": "mcp_call",
+      "server": "office-excel",
+      "tool": "excel_write",
+      "args": "{\"path\": \"~/Downloads/网页采集.xlsx\", \"sheet\": \"采集\", \"rows\": \"$rows\"}",
+      "into": "saved"
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "采集完成",
+      "body": "已保存到 ~/Downloads/网页采集.xlsx"
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "go" },
+    { "from": "go", "to": "grab" },
+    { "from": "grab", "to": "save" },
+    { "from": "save", "to": "tell" }
+  ],
+  "entry": "open",
+  "triggers": [{ "type": "manual" }]
+}

@@ -1,0 +1,21 @@
+[package]
+name = "macrpa-platform"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "macOS 平台能力：launchd 调度、截图、应用枚举、权限检测"
+
+[dependencies]
+macrpa-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+chrono = { workspace = true }
+# 读 .app 的 Info.plist（XML + 二进制两种格式都要吃）
+plist = "1"
+# CDP 的 WebSocket 传输。阻塞模式，与引擎的线程模型一致；
+# 只引这一层，不引 tokio / reqwest——浏览器自动化的请求量很小，
+# 一个"发命令、等响应"的循环就够了。
+tungstenite = "0.24"

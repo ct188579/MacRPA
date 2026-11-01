@@ -1,0 +1,61 @@
+# 发布流水线：打 tag（如 v0.7.0）→ 自动构建 → 签名 → 发布 Release。
+#
+# 产物（全部自动传到 GitHub Release）：
+#   - MacRPA_aarch64.dmg          手动首次安装用
+#   - MacRPA.app.tar.gz + .sig    热更新用（updater 增量制品）
+#   - latest.json                 应用检查更新读的清单（版本 / 下载地址 / 签名）
+#
+# 前置（一次性）：
+#   1. 仓库 Secrets 里配 TAURI_SIGNING_PRIVATE_KEY = ~/.tauri/macrpa-updater.key 的文件内容
+#      （TAURI_SIGNING_PRIVATE_KEY_PASSWORD 留空或删掉这行——当前密钥没设密码）
+#   2. 把 src-tauri/tauri.conf.json 里 endpoints 的 OWNER/REPO 换成真实仓库路径
+#   3. 推 tag：git tag v0.7.0 && git push origin v0.7.0
+#
+# 注意：这台流水线只出 Apple Silicon（aarch64）包。要支持 Intel 再加一个
+# x86_64-apple-darwin 的 job（latest.json 的 platforms 键是 darwin-x86_64）。
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            .
+
+      - name: Install frontend dependencies
+        run: npm install
+
+      - name: Build and release
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        with:
+          tagName: v__VERSION__
+          releaseName: "MacRPA v__VERSION__"
+          releaseBody: ${{ github.event.head_commit.message }}
+          releaseDraft: false
+          prerelease: false
+          args: --target aarch64-apple-darwin

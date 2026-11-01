@@ -1,0 +1,56 @@
+{
+  "id": "tpl-folder-backup",
+  "name": "每日打包备份",
+  "version": 1,
+  "description": "把工作目录压成「工作-日期.zip」放进 ~/Backups，文件名带日期不会互相覆盖。接定时任务就是每日自动备份。",
+  "variables": [],
+  "nodes": [
+    { "id": "stamp", "label": "今天的日期", "type": "compute", "name": "stamp", "expr": "today()" },
+    {
+      "id": "src",
+      "label": "要备份的目录",
+      "type": "set_var",
+      "name": "src",
+      "value": { "type": "str", "value": "~/Documents/工作" }
+    },
+    {
+      "id": "out",
+      "label": "算出压缩包路径",
+      "type": "compute",
+      "name": "out",
+      "expr": "\"~/Backups/工作-\" + $stamp + \".zip\""
+    },
+    {
+      "id": "mk",
+      "label": "确保备份目录存在",
+      "type": "file_op",
+      "op": "mkdir",
+      "from": "~/Backups"
+    },
+    {
+      "id": "zip",
+      "label": "压缩打包",
+      "type": "mac_util",
+      "action": "zip",
+      "input": "$src",
+      "output": "$out",
+      "into": "zipped"
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "备份完成",
+      "body": "$out"
+    }
+  ],
+  "edges": [
+    { "from": "stamp", "to": "src" },
+    { "from": "src", "to": "out" },
+    { "from": "out", "to": "mk" },
+    { "from": "mk", "to": "zip" },
+    { "from": "zip", "to": "tell" }
+  ],
+  "entry": "stamp",
+  "triggers": [{ "type": "manual" }]
+}

@@ -1,0 +1,32 @@
+{
+  "id": "tpl-screenshot-ocr",
+  "name": "截图识字 → 通知",
+  "version": 1,
+  "description": "截一张全屏，用系统自带的 Vision 离线识别中文英文，把结果发通知。图片不出本机。",
+  "variables": [],
+  "nodes": [
+    { "id": "shot", "label": "截取全屏", "type": "screenshot", "into": "shot" },
+    {
+      "id": "read",
+      "label": "识别文字",
+      "type": "ocr",
+      "path": "$shot",
+      "langs": "zh-Hans,en-US",
+      "fast": false,
+      "into": "text"
+    },
+    {
+      "id": "tell",
+      "label": "通知结果",
+      "type": "notify",
+      "title": "识别完成",
+      "body": "$text"
+    }
+  ],
+  "edges": [
+    { "from": "shot", "to": "read" },
+    { "from": "read", "to": "tell" }
+  ],
+  "entry": "shot",
+  "triggers": [{ "type": "manual" }]
+}

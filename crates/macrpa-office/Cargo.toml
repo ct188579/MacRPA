@@ -1,0 +1,22 @@
+[package]
+name = "macrpa-office"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[lib]
+name = "macrpa_office"
+
+[dependencies]
+calamine = "0.30.1"
+docx-rs = "0.4.22"
+lopdf = "0.42"
+pdf-extract = "0.12.1"
+# font_subsetting：Arial Unicode 有 23 MB，不子集化的话生成的 PDF 也是 23 MB，
+# 哪怕只写了一行字。子集化只保留用到的字形，一般降到几十 KB。
+printpdf = { version = "0.7", features = ["font_subsetting"] }
+rust_xlsxwriter = "0.92.0"
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+umya-spreadsheet = "2.3.3"

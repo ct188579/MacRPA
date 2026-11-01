@@ -1,0 +1,57 @@
+{
+  "id": "tpl-kb-qa",
+  "name": "知识库问答（入库 → 检索 → AI 回答）",
+  "version": 1,
+  "description": "先把几段资料写进向量知识库，再用用户的问题检索，最后让 AI 只根据检索到的内容作答。三个节点通过 $question / $kb_hits 串起来——不是各自独立的。没配向量模型也能跑：会自动按关键词匹配，配好后自动升级成语义检索。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "ask",
+      "label": "本次的问题",
+      "type": "set_var",
+      "name": "question",
+      "value": { "type": "str", "value": "退款政策是什么？" }
+    },
+    {
+      "id": "seed",
+      "label": "资料入库（示例 3 条）",
+      "type": "vector_store",
+      "mode": "write",
+      "kb": "产品手册",
+      "text": "退款政策：7 天内无理由退款，需保留发票。\n发票：下单后自动开具，可在订单页下载。\n配送：工作日 48 小时内发出。"
+    },
+    {
+      "id": "find",
+      "label": "按问题检索知识库",
+      "type": "vector_store",
+      "mode": "query",
+      "kb": "产品手册",
+      "text": "$question",
+      "into": "kb_hits",
+      "top_k": 3
+    },
+    {
+      "id": "answer",
+      "label": "AI 只根据资料回答",
+      "type": "ai",
+      "system": "只根据给出的资料回答。资料里没有的内容，就回答「资料里没有」。不要编。",
+      "prompt": "资料如下：\n$kb_hits\n\n问题：$question",
+      "into": "answer"
+    },
+    {
+      "id": "tell",
+      "label": "发出答案",
+      "type": "notify",
+      "title": "知识库问答",
+      "body": "$answer"
+    }
+  ],
+  "edges": [
+    { "from": "ask", "to": "seed" },
+    { "from": "seed", "to": "find" },
+    { "from": "find", "to": "answer" },
+    { "from": "answer", "to": "tell" }
+  ],
+  "entry": "ask",
+  "triggers": [{ "type": "manual" }]
+}

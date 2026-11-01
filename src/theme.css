@@ -1,0 +1,260 @@
+/* ================================================================
+   MacRPA · 主题层（Tailwind v4 + shadcn/ui token）
+
+   这一层是整个界面的"取色台"：所有颜色只在这里定义一次，
+   组件里只准用变量名，不准出现字面色值。
+
+   品牌色来自 App 图标本身（src/assets/brand-icon.png）。
+   取图标主色实测得到 #111885（占像素 55%），是一支偏冷的深靛蓝，
+   不是常见模板里的亮蓝紫。整套界面都从这一支颜色推：
+
+     brand        填充色（主按钮、激活态、焦点环）
+     brand-deep   悬停/按下态
+     brand-ink    文字色（浅底上做字，同一支颜色对比度 ≥ 12:1）
+     brand-soft   浅底（选中项、标签、hover 背景）
+     brand-line   描边（选中项边框、开关轨道）
+
+   设计取向：一台工作台的仪表盘，不是消费级 App。
+   —— 中性灰打底，颜色只在"有状态要说"的时候出现；
+   —— 圆角按层级收（控件 8 / 卡片 12 / 浮层 16），不是一律圆到底；
+   —— 阴影只给浮层，卡片靠描边分层。
+
+   改这一层之前先读这三条判据：
+   1) 任何文字对底色的对比度 ≥ 4.5:1（大字 ≥ 3:1）；
+   2) 一屏之内实心主按钮不超过一个；
+   3) 装饰性的颜色先问它传达了哪个状态，答不上来就换成中性色。
+   ================================================================ */
+
+@import "tailwindcss";
+/* shadcn 的进出场动画（animate-in / fade-in / zoom-in 等）。
+   组件里早就写着 data-[state=open]:animate-in 这些类，只是这个包一直没被引进来，
+   于是所有浮层的动画都是死类——面板"从上面落下来"那句设计意图也一直没生效。 */
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  /* ---- 品牌色阶（唯一真源，logo 取色） ---- */
+  --brand: #111885;
+  --brand-deep: #0a0e5c;
+  --brand-ink: #111885;
+  --brand-soft: #e9eaf6;
+  --brand-soft-2: #d5d8ef;
+  --brand-line: #b9bee6;
+
+  /* ---- 中性色：工作台灰 ---- */
+  --bg: #f1f2f7;
+  --panel: #ffffff;
+  --panel-2: #f7f8fb;
+  --panel-3: #eef0f5;
+  --line: #e2e5ee;
+  --line-2: #d2d7e3;
+
+  /* 浮层遮罩：压暗 + 轻微磨砂，把底层"退后"，但不至于像断网黑屏 */
+  --overlay: rgba(19, 21, 27, 0.32);
+
+  /* 输入框底色：填充式控件（灰底），聚焦才转白底 + 靛蓝描边 */
+  --field: #eef0f5;
+  --field-hover: #e9ecf2;
+
+  /* ---- 文字 ---- */
+  --ink: #15171d;
+  --ink-2: #4b5263;
+  --ink-3: #656d80;
+
+  /* ---- 语义色：只在状态要说的时候出现 ---- */
+  --ok: #0f7a38;
+  --ok-fill: #16a34a;
+  --ok-soft: #e6f6ec;
+  --warn: #9a4708;
+  --warn-fill: #b45309;
+  --warn-soft: #fff4e4;
+  --danger: #c0272d;
+  --danger-fill: #dc3238;
+  --danger-soft: #fdeceb;
+
+  /* ---- 圆角阶梯：控件 8 / 卡片 12 / 浮层 16 ----
+     控件和按钮必须是同一个值——表单里按钮和输入框并排，差 1px 都看得出来虚。 */
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* ---- 阴影：只给浮层 ---- */
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.04);
+  --shadow-2: 0 4px 14px -4px rgba(16, 24, 40, 0.12), 0 1px 3px rgba(16, 24, 40, 0.05);
+  --shadow-3: 0 24px 60px -20px rgba(16, 24, 40, 0.26), 0 6px 18px -10px rgba(16, 24, 40, 0.12);
+
+  /* ---- 动效：微交互 120ms / 常规 180ms / 面板级 280ms，任何 UI 动效不许超过 500ms ---- */
+  --dur-fast: 120ms;
+  --dur: 180ms;
+  --dur-slow: 280ms;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1);
+
+  /* ================================================================
+     shadcn/ui token（同一套色，只是换了一套变量名）
+     ================================================================ */
+  --background: var(--bg);
+  --foreground: var(--ink);
+  --card: var(--panel);
+  --card-foreground: var(--ink);
+  --popover: var(--panel);
+  --popover-foreground: var(--ink);
+  --primary: var(--brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--panel-3);
+  --secondary-foreground: var(--ink-2);
+  --muted: var(--panel-2);
+  --muted-foreground: var(--ink-3);
+  --accent: var(--brand-soft);
+  --accent-foreground: var(--brand-ink);
+  --destructive: var(--danger);
+  --destructive-foreground: #ffffff;
+  --border: var(--line);
+  --input: var(--line-2);
+  --ring: var(--brand);
+  --success: var(--ok);
+  --success-foreground: #ffffff;
+  --warning: var(--warn);
+  --warning-foreground: #ffffff;
+
+  --chart-1: #111885;
+  --chart-2: #3f47c4;
+  --chart-3: #6a72d8;
+  --chart-4: #0f7a38;
+  --chart-5: #9a4708;
+
+  --sidebar: var(--panel);
+  --sidebar-foreground: var(--ink);
+  --sidebar-primary: var(--brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--brand-soft);
+  --sidebar-accent-foreground: var(--brand-ink);
+  --sidebar-border: var(--line);
+  --sidebar-ring: var(--brand);
+}
+
+/* 把 shadcn token 接到 Tailwind 的工具类命名空间上。
+   inline 的含义：工具类里写的是 var(--primary) 而不是拷贝一份值，
+   所以以后改一处，.bg-primary / .text-primary-foreground 全部跟着变。 */
+@theme inline {
+  /* 品牌色阶：直接可用 bg-brand / text-brand-ink / border-brand-line */
+  --color-brand: var(--brand);
+  --color-brand-deep: var(--brand-deep);
+  --color-brand-ink: var(--brand-ink);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-2: var(--brand-soft-2);
+  --color-brand-line: var(--brand-line);
+
+  /* 输入框填充色 */
+  --color-field: var(--field);
+  --color-field-hover: var(--field-hover);
+
+  /* 语义色 */
+  --color-ok: var(--ok);
+  --color-ok-fill: var(--ok-fill);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-fill: var(--warn-fill);
+  --color-warn-soft: var(--warn-soft);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  /* 字体：macOS 原生工具该有的选择——正文用 SF Pro，数据/代码用 SF Mono。
+     不引网络字体，离线也保持字形一致。 */
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-xl: var(--radius-xl);
+
+  --shadow-1: var(--shadow-1);
+  --shadow-2: var(--shadow-2);
+  --shadow-3: var(--shadow-3);
+}
+
+@layer base {
+  /* Tailwind v4 里 `border` 只给宽度，颜色默认是 currentColor——
+     也就是"黑边"。这里把全站默认描边色定成工作台的发丝线，
+     需要别的颜色时用 border-* 工具类覆盖即可（工具类层级更高）。 */
+  *,
+  ::after,
+  ::before,
+  ::backdrop {
+    border-color: var(--line);
+  }
+
+  /* 系统开了"减少动态效果"就把所有过渡压到瞬移。
+     这个应用没有依赖动画表达状态的地方，降级零成本，
+     但对面板弹出就头晕的人是救命的 */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* 键盘焦点：全站一套环。
+     鼠标点击不显示（:focus-visible 已经帮你判了），Tab 过去一定有。 */
+  :focus-visible {
+    outline: 2px solid var(--brand);
+    outline-offset: 2px;
+  }
+
+  /* 输入类自己已经有"白底 + 靛蓝描边 + 光晕"的焦点态，
+     别再叠一圈 outline 把边框糊成两层。 */
+  .input:focus-visible,
+  .select:focus-visible,
+  .textarea:focus-visible {
+    outline: none;
+  }
+
+  ::selection {
+    background: rgba(17, 24, 133, 0.18);
+  }
+}

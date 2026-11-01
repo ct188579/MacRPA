@@ -1,0 +1,44 @@
+{
+  "id": "tpl-window-arrange",
+  "name": "双窗口左右并排",
+  "version": 1,
+  "description": "把 Safari 和备忘录摆成左右两半，开会或对照资料时省得手动拖。把 app 换成你常用的两个应用即可。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "left",
+      "label": "Safari 摆到左边",
+      "type": "window",
+      "action": "move_resize",
+      "app": "com.apple.Safari",
+      "x": "0",
+      "y": "25",
+      "w": "900",
+      "h": "900"
+    },
+    {
+      "id": "right",
+      "label": "备忘录摆到右边",
+      "type": "window",
+      "action": "move_resize",
+      "app": "com.apple.Notes",
+      "x": "900",
+      "y": "25",
+      "w": "700",
+      "h": "900"
+    },
+    {
+      "id": "tell",
+      "label": "通知",
+      "type": "notify",
+      "title": "窗口已并排",
+      "body": "Safari 左、备忘录右"
+    }
+  ],
+  "edges": [
+    { "from": "left", "to": "right" },
+    { "from": "right", "to": "tell" }
+  ],
+  "entry": "left",
+  "triggers": [{ "type": "manual" }]
+}

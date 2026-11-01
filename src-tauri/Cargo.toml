@@ -1,0 +1,38 @@
+[package]
+name = "macrpa-app"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "MacRPA 桌面应用"
+
+[lib]
+name = "macrpa_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+macrpa-core = { workspace = true }
+macrpa-ax = { workspace = true }
+macrpa-platform = { workspace = true }
+macrpa-office = { workspace = true }
+
+tauri = { version = "2", features = [] }
+# macrpa:// URL scheme：打包时写 CFBundleURLTypes、运行时收 Apple Events。
+# 官方插件，一个职责；scheme 的解析与执行在我们自己的 deeplink.rs 里。
+tauri-plugin-deep-link = "2"
+# 在线热更新：检查 latest.json → 校验 minisign 签名（与苹果无关）→ 下载
+# .app.tar.gz 原地替换 → 重启。无签名分发也走这条路（见 README「发布与更新」）。
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+# Keychain 的 CFDictionary / CFString 构造（SecItem 本身是手写 FFI，见 keychain.rs）
+core-foundation = { workspace = true }
+tracing-subscriber = { workspace = true }
+uuid = { workspace = true }
+chrono = { workspace = true }

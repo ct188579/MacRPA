@@ -1,0 +1,38 @@
+{
+  "id": "tpl-api-field",
+  "name": "接口取字段 → 通知",
+  "version": 1,
+  "description": "请求一个 JSON 接口，用 json_get 取出字段再通知。适合做「价格变了 / 数字到阈值了」这类轻量监控。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "req",
+      "label": "请求 GitHub API",
+      "type": "http",
+      "method": "GET",
+      "url": "https://api.github.com/repos/rust-lang/rust",
+      "into": "resp",
+      "timeout_secs": 15
+    },
+    {
+      "id": "pick",
+      "label": "取出星标数",
+      "type": "compute",
+      "name": "stars",
+      "expr": "json_get($resp, \"stargazers_count\")"
+    },
+    {
+      "id": "tell",
+      "label": "通知结果",
+      "type": "notify",
+      "title": "rust 仓库星标数",
+      "body": "$stars"
+    }
+  ],
+  "edges": [
+    { "from": "req", "to": "pick" },
+    { "from": "pick", "to": "tell" }
+  ],
+  "entry": "req",
+  "triggers": [{ "type": "manual" }]
+}

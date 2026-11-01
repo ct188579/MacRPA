@@ -1,0 +1,60 @@
+# 持续集成：每次 push / PR 跑一遍契约检查与全量测试。
+#
+# 为什么需要它：这个项目有三类"改一处忘一处"的坑——
+#   1. 节点目录 ↔ Rust 枚举 ↔ 文档数字（npm run check 双向差集）
+#   2. 手册 / 节点表 / 教程副本这些生成物过期（check:* 系列）
+#   3. mock.ts 与 Rust serde 输出不一致（前端预览看着正常、真机才炸）
+# 这三类都不会让 TypeScript 报错，只能靠 check + test 兜住。
+#
+# 只跑 macOS：macrpa-ax / macrpa-platform 依赖 AppKit / AX / SCK，
+# 在 Linux 上编不过，也没有跨平台分发计划。
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      # 契约 + 生成物是否最新 + tsc。这三项失败通常说明改了代码没同步文档。
+      - name: Contract & docs checks
+        run: npm run check
+
+      - name: Frontend build
+        run: npm run build
+
+      # 单元测试默认无副作用：需要真实权限 / 外部服务的用例都标了 #[ignore]。
+      - name: Rust tests
+        run: cargo test --workspace
+
+      # 只报错不拦截：目前有若干风格类 warning（needless_return / too_many_arguments 等），
+      # 清零后再改成 -D warnings。
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets

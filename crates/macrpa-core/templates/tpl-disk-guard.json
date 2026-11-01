@@ -1,0 +1,48 @@
+{
+  "id": "tpl-disk-guard",
+  "name": "磁盘余量巡检",
+  "version": 1,
+  "description": "读磁盘占用，超过 85% 就提醒清理，否则安静通过。接上「定时任务」可以每天早上自动查一次。",
+  "variables": [],
+  "nodes": [
+    { "id": "read", "label": "读取磁盘信息", "type": "sys_info", "what": "disk", "into": "sys" },
+    {
+      "id": "msg",
+      "label": "拼一句人话",
+      "type": "compute",
+      "name": "msg",
+      "expr": "\"剩余 \" + to_string($sys.disk.free_gb) + \" GB，已用 \" + to_string($sys.disk.used_percent) + \"%\""
+    },
+    {
+      "id": "check",
+      "label": "已用超过 85%？",
+      "type": "condition",
+      "left": "",
+      "op": "eq",
+      "right": "",
+      "expr": "$sys.disk.used_percent > 85"
+    },
+    {
+      "id": "warn",
+      "label": "提醒清理",
+      "type": "notify",
+      "title": "磁盘快满了",
+      "body": "$msg"
+    },
+    {
+      "id": "fine",
+      "label": "一切正常",
+      "type": "notify",
+      "title": "磁盘空间正常",
+      "body": "$msg"
+    }
+  ],
+  "edges": [
+    { "from": "read", "to": "msg" },
+    { "from": "msg", "to": "check" },
+    { "from": "check", "to": "warn", "label": "true" },
+    { "from": "check", "to": "fine", "label": "false" }
+  ],
+  "entry": "read",
+  "triggers": [{ "type": "manual" }]
+}
