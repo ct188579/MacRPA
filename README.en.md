@@ -17,7 +17,9 @@
 into flows; record real actions, trigger by schedule / hotkey / webhook / email,
 and let AI build or fix flows for you. Runs locally, no server, no telemetry.
 
-[Download](#download) · [Features](#features) · [Tech Stack](#tech-stack) ·
+**Website: <https://www.macrpa.cn>**
+
+[Website](https://www.macrpa.cn) · [Download](#download) · [Features](#features) · [Tech Stack](#tech-stack) ·
 [License & Pricing](#license--pricing) · [Docs](#documentation)
 
 </div>
@@ -322,7 +324,7 @@ npm run sign:app       # sign the .app with a stable certificate (ends permissio
 The app checks for updates on launch and verifies each package with a
 **minisign signature** (independent of Apple's signing) before replacing
 `/Applications/MacRPA.app` in place. Flows and settings survive, and Gatekeeper
-is not re-triggered. Release process: [docs/热更新指南.md](docs/热更新指南.md).
+is not re-triggered.
 
 ---
 
@@ -424,7 +426,6 @@ import / export and snapshot restore support.
 | [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
 | [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
 | [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
-| [docs/热更新指南.md](docs/热更新指南.md) | Keys, signing and the release process for auto-updates |
 | [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
 
 ---
