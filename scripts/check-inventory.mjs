@@ -142,12 +142,13 @@ function scanDocumentedCounts() {
 /**
  * 官网首页与侧栏里也写死了节点 / 插件数。
  *
- * 官网将来要单独抽出去开源部署，所以这里**不存在就跳过**——是"存在才检查"，
- * 不是让主仓库依赖它。和 `gen-node-ref.mjs` 的 `sitePresent` 同一套判断。
+ * 官网已抽成同级独立仓库（MacRPA_Website），所以这里**找不到就跳过**——
+ * 是"存在才检查"，不是让主仓库依赖它。
  */
 function scanSiteCounts() {
-  const SITE = "MacRPA_website/src";
-  if (!existsSync(join(ROOT, SITE))) return null;
+  const candidates = ["MacRPA_website/src", "../MacRPA_Website/src", "../MacRPA_website/src"];
+  const SITE = candidates.find((c) => existsSync(join(ROOT, c)));
+  if (!SITE) return null;
   const files = [
     `${SITE}/App.tsx`,
     `${SITE}/layout/DocsLayout.tsx`,

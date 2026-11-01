@@ -248,7 +248,7 @@ const mark = (b) => (b ? "✓" : "✗");
 
 console.log(`\n节点可用性审计 · ${rows.length} 个可用节点`);
 if (staleManifest) {
-  console.log("  ⚠ docs-content/nodes.json 比 nodeCatalog.ts 旧，先跑 npm run docs:nodes 再看结论");
+  console.log("  ⚠ docs-content/nodes.json 比 nodeCatalog.ts 旧，先把两者手动同步（或让 AI 同步）再看结论");
 }
 
 console.log("\n本机环境");

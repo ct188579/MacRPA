@@ -675,7 +675,7 @@ export const EN_NODES: Record<string, string> = {
   "留空 = 用设置里的默认设备": "Blank = default device from Settings",
   "推到哪台手机是全局设定，在「设置 → 通知」里配一次即可；这里填了以这里为准":
     "Which phone to push to is a global setting — configure it once in Settings → Notifications. Filling it here overrides that.",
-  // 节点 note 按「。」切句翻译（gen-node-ref.mjs 和属性面板用同一规则），
+  // 节点 note 按「。」切句翻译（官网节点总表和属性面板用同一规则），
   // 所以这里存的是**单句**，不是整段。
   "设备 Key 留空就用「设置 → 通知」里的默认值；分组 / 铃声 / 级别同理。":
     "Leave the device key blank to use the default from Settings → Notifications; same for group / sound / level.",

@@ -1,5 +1,5 @@
 // 插件数据：官网「内置插件一览」与 AI 小助手手册共用。
-// 由 build-docs-skill.mjs 读取，导出成 Markdown——改这里，两边同时生效。
+// AI 小助手手册（docs-skill.md）的数据源之一——改这里，两边同时生效。
 
 export type Bi = [zh: string, en: string];
 

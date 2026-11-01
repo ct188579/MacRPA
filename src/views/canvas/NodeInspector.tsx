@@ -1561,7 +1561,7 @@ function schemaFromExample(args: Record<string, unknown> | undefined): Record<st
 /**
  * 节点级提示按「。」切句翻译。
  *
- * 和 `scripts/gen-node-ref.mjs` 的切句规则**必须一致**——官网的节点总表也是
+ * 和官网节点总表的切句规则**必须一致**——
  * 逐句查 `EN_NODES`。整段存成一条键的话，两边都会退化成显示中文原文。
  */
 function tNote(note: string): string {

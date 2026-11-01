@@ -1,5 +1,5 @@
 {
-  "generated": "scripts/gen-node-ref.mjs",
+  "generated": "manual-sync",
   "categories": [
     {
       "key": "ui",

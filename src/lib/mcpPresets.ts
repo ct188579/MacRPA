@@ -1,4 +1,4 @@
-// 由 scripts/gen-mcp-presets.mjs 生成，勿手改。
+// 示例参数表，手动维护：参数名与 docs-content/pluginsData.ts 的 tools[].params 保持一致。
 //
 // 插件还没点过「测试连接」时，左侧「已安装插件」用它列出工具并预填示例参数：
 // 参数名取自官网插件文档（pluginsData.ts），值只是可编辑的示例。

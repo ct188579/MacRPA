@@ -7,7 +7,6 @@
 <img src="images/icon.png" width="120" alt="MacRPA" />
 
 **Give the repetitive stuff to a flow you drew once.**
-**把重复的事，交给一条画好的流程。**
 
 [![Version](https://img.shields.io/badge/version-0.1.0-emerald)]()
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)]()
@@ -293,7 +292,7 @@ npm install
 
 npm run tauri:dev      # dev mode (with the Rust backend)
 npm run tauri:build    # bundle .app / .dmg
-npm run check          # node inventory / docs sync / TS types — full validation
+npm run check          # node inventory contract + TS types
 cargo test --workspace # 926 unit tests
 ```
 
@@ -313,7 +312,7 @@ npm run sign:app       # sign the .app with a stable certificate (ends permissio
 | Item | Result |
 | --- | --- |
 | Unit tests | **926 passing** (core 749 / app 123 / platform 48 / ax 2 / office 4; 11 ignored) |
-| `npm run check` | Node inventory, node parameter docs, docs sync, TS types |
+| `npm run check` | Node inventory contract (catalog ↔ flow.rs ↔ engine ↔ doc counts) + TS types |
 | `npm run audit:nodes` | Per-node availability audit (deps, permissions, config) |
 
 ---
@@ -379,9 +378,13 @@ docs or build official templates — trade content for a team license, and help
 us thicken the MacRPA ecosystem.
 
 **Purchase / inquiries**: state the tier you need and the licensee name
-(company or individual) — replies within 24 hours. Reach us via
-[GitHub Issues](https://github.com/ct188579/MacRPA/issues) or the WeChat / QQ
-QR codes in [Contact & Support](#contact--support).
+(company or individual) — replies within 24 hours.
+
+- [ct188579@gmail.com](mailto:ct188579@gmail.com)
+- [ct188579@163.com](mailto:ct188579@163.com)
+
+Also reachable via [GitHub Issues](https://github.com/ct188579/MacRPA/issues)
+or the WeChat / QQ QR codes in [Contact & Support](#contact--support).
 
 ---
 
@@ -418,6 +421,7 @@ import / export and snapshot restore support.
 
 | Document | Contents |
 | --- | --- |
+| [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
 | [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
 | [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
 | [docs/热更新指南.md](docs/热更新指南.md) | Keys, signing and the release process for auto-updates |
@@ -466,9 +470,14 @@ Issues and pull requests are welcome.
   </tr>
 </table>
 
+Email:
+
+- [ct188579@gmail.com](mailto:ct188579@gmail.com)
+- [ct188579@163.com](mailto:ct188579@163.com)
+
 Bug reports & feature requests go to
 [GitHub Issues](https://github.com/ct188579/MacRPA/issues); licensing &
-purchase inquiries are also welcome via the QR codes above.
+purchase inquiries are also welcome via email or the QR codes above.
 
 ---
 
