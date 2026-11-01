@@ -1,17 +1,10 @@
-<!--
-  Placeholders to replace before release (search for "TODO" and "<OWNER>"):
-  1. <OWNER>              → your GitHub username / organization
-  2. Screenshots          → uncomment the image lines in the Screenshots section
-  3. Hero image (optional)→ top hero screenshot
-  4. Commercial contact   → email / purchase link (License & Pricing section)
-  5. Price figures        → the "TODO" cells in the pricing table
--->
-
 <div align="center">
 
 **English** · [简体中文](README.md)
 
 # MacRPA
+
+<img src="images/icon.png" width="120" alt="MacRPA" />
 
 **Give the repetitive stuff to a flow you drew once.**
 **把重复的事，交给一条画好的流程。**
@@ -27,9 +20,6 @@ and let AI build or fix flows for you. Runs locally, no server, no telemetry.
 
 [Download](#download) · [Features](#features) · [Tech Stack](#tech-stack) ·
 [License & Pricing](#license--pricing) · [Docs](#documentation)
-
-<!-- TODO: hero screenshot (1440×900 or larger, 2x Retina preferred) -->
-<!-- ![MacRPA main window](docs/screenshots/canvas.png) -->
 
 </div>
 
@@ -139,20 +129,45 @@ your machine.
 
 ## Screenshots
 
-<!-- TODO: uncomment and replace with actual paths -->
-<!-- ![Flow canvas](docs/screenshots/canvas.png) -->
-<!-- ![AI assistant](docs/screenshots/assistant.png) -->
-<!-- ![Element picker](docs/screenshots/app-picker.png) -->
-<!-- ![Command palette](docs/screenshots/command-palette.png) -->
-
-*(screenshots coming soon)*
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="images/home_en.png" alt="Visual canvas" />
+      <br /><sub><b>Visual canvas</b> — drag 116 node types onto the canvas and wire them into flows</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="images/ai_en.png" alt="AI assistant" />
+      <br /><sub><b>AI assistant</b> — describe a flow in one sentence; it builds it, and repairs it when it breaks</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="images/dashboard_en.png" alt="Overview" />
+      <br /><sub><b>Overview</b> — permission diagnostics, last runs and quick start</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="images/schedule_en.png" alt="Triggers" />
+      <br /><sub><b>Triggers</b> — launchd schedules / email / webhooks / global hotkeys</sub>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="images/marketplace_en.png" alt="Plugin marketplace" />
+      <br /><sub><b>Plugin marketplace</b> — 22 MCP plugins, one click to canvas nodes</sub>
+    </td>
+    <td width="50%" align="center">
+      <img src="images/template_en.png" alt="Template library" />
+      <br /><sub><b>Template library</b> — ready-made flows for common scenarios</sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
 ## Download
 
-Grab [`MacRPA_0.1.0_aarch64.dmg`](https://github.com/<OWNER>/MacRPA/releases/latest/download/MacRPA_0.1.0_aarch64.dmg)
-from [Releases](https://github.com/<OWNER>/MacRPA/releases/latest) (Apple Silicon, macOS 13+).
+Grab [`MacRPA_0.1.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_0.1.0_aarch64.dmg)
+from [Releases](https://github.com/ct188579/MacRPA/releases/latest) (Apple Silicon, macOS 13+).
 
 > **First launch**: the app is not notarized yet, so right-click → Open, or run
 > `xattr -cr /Applications/MacRPA.app` in a terminal. You only do this once —
@@ -272,7 +287,7 @@ Notable Rust dependencies: `reqwest 0.12`, `tokio`, `serde / serde_json`,
 
 ```bash
 # Prereqs: Rust 1.80+, Node.js 20+
-git clone https://github.com/<OWNER>/MacRPA.git
+git clone https://github.com/ct188579/MacRPA.git
 cd MacRPA
 npm install
 
@@ -332,26 +347,41 @@ is not re-triggered. Release process: [docs/热更新指南.md](docs/热更新�
 
 ## License & Pricing
 
-MacRPA is **dual-licensed**: AGPL-3.0 + commercial (full text in [LICENSE](LICENSE)):
+MacRPA is **dual-licensed**: AGPL-3.0 + commercial (full text in [LICENSE](LICENSE)).
+Tiers follow the scenarios where AGPL obligations would actually trigger — pick
+the one that fits you. **All paid tiers are one-time buyouts**: the free tier is
+the unlimited funnel; the paid licenses exist for three real needs —
+**redistribution, integration and compliance**.
 
-| License | Intended for | Price | What you get |
-| --- | --- | --- | --- |
-| **Personal** | Individuals, non-commercial use | **Free** | Use, modify and redistribute under AGPL-3.0; if you offer it as a network service, you must open-source your modifications under AGPL-3.0 |
-| **Team** | Internal business use by a company / team | **TODO** (priced by team size) | Commercial license — no AGPL-3.0 copyleft obligations |
-| **Enterprise** | Organization-wide deployment, commercial offerings | **TODO** (priced by scope; terms negotiable) | Commercial license with custom terms |
+| Tier | Price | Notes |
+| --- | --- | --- |
+| **Free / open source** | **¥0** — free forever | Personal learning, open-source projects, internal company use. All features; modifications & redistribution must follow AGPL-3.0 |
+| **Personal commercial** | **¥249** — one-time | Freelancers & independent developers; released from AGPL obligations; 1 named user (unlimited personal devices) |
+| **Team · up to 10 people** | **¥1,499** — one-time | Internal commercial use; company-wide compliance certificate (ready for procurement & legal); no open-source obligations |
+| **Team · up to 50 people** | **¥3,999** — one-time | Same as above |
+| **Enterprise / OEM** | **¥7,999** — one-time | Ship inside your own product or as SaaS; released from AGPL obligations; free to modify the code |
 
-> ⚠️ "TODO" cells are placeholders and will be replaced with final pricing before release.
+**About the buyout**:
 
-**Terms**:
+- Every tier is a one-time purchase: perpetual use, all future feature updates free
+- Without a commercial license, the software is provided under AGPL-3.0 — as
+  long as you neither redistribute it nor offer it as a service, it stays free
+  forever, **including internal company use**
+- The core value of a team license is the **company-wide compliance
+  certificate** — usable directly in procurement & legal workflows
+- After purchase you receive the *Commercial License Certificate* and the
+  *License Agreement*, delivered electronically
+- When redistributing under AGPL-3.0, keep the copyright notice and the full
+  license text intact; do not remove or alter the original licensing information
 
-- The two licensing options are **mutually exclusive** — pick one
-- The free tier is strictly "personal + non-commercial"; any company, team or
-  organization using it for business **must purchase a commercial license**
-- A commercial license removes the AGPL-3.0 open-source obligations
-- When redistributing, keep the copyright notice and the full license text
-  intact; do not remove or alter the original licensing information
+**Contribute instead of paying**: write tutorials, submit PRs, translate the
+docs or build official templates — trade content for a team license, and help
+us thicken the MacRPA ecosystem.
 
-**Purchase / contact**: GitHub Issues (<!-- TODO: purchase link or contact email -->).
+**Purchase / inquiries**: state the tier you need and the licensee name
+(company or individual) — replies within 24 hours. Reach us via
+[GitHub Issues](https://github.com/ct188579/MacRPA/issues) or the WeChat / QQ
+QR codes in [Contact & Support](#contact--support).
 
 ---
 
@@ -367,9 +397,12 @@ No. Flows, settings and history live on your machine; secrets go to the macOS
 Keychain; there is zero telemetry. AI nodes only send requests to **the
 endpoints you configure yourself**.
 
-**Can I use it for free commercially?**
-No. The free tier is for personal, non-commercial use only. Companies and teams
-need a commercial license — see [License & Pricing](#license--pricing).
+**Can I use it commercially for free?**
+Yes for internal company use: as long as you don't redistribute the software or
+offer it as a (network) service, it stays free forever under AGPL-3.0 —
+including company-internal use. A paid license is needed for redistribution,
+bundling into your own product / SaaS, or when you need to be released from
+AGPL obligations with a compliance certificate — see [License & Pricing](#license--pricing).
 
 **Do you support Intel Macs?**
 Prebuilt packages are Apple Silicon only for now. Building from source on Intel
@@ -411,6 +444,31 @@ Issues and pull requests are welcome.
   applicable laws
 - MacRPA is not affiliated with Apple Inc.; macOS and Safari are trademarks of
   Apple Inc.
+
+---
+
+## Contact & Support
+
+<table>
+  <tr>
+    <td width="33%" align="center">
+      <img src="images/vx_qr.jpg" width="220" alt="WeChat" />
+      <br /><sub><b>WeChat</b> — add friend</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="images/qq_qr.jpg" width="220" alt="QQ" />
+      <br /><sub><b>QQ</b> — add friend</sub>
+    </td>
+    <td width="33%" align="center">
+      <img src="images/gift.jpg" width="220" alt="Tip jar" />
+      <br /><sub><b>Buy the author a coffee ☕</b> — 请作者喝杯咖啡</sub>
+    </td>
+  </tr>
+</table>
+
+Bug reports & feature requests go to
+[GitHub Issues](https://github.com/ct188579/MacRPA/issues); licensing &
+purchase inquiries are also welcome via the QR codes above.
 
 ---
 
