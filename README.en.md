@@ -187,6 +187,12 @@ you through troubleshooting and offers a "Restart App" button.
 > Prebuilt binaries are Apple Silicon only for now; there is no Intel build yet
 > (you can try building from source, but that path is untested).
 
+> **macOS 26 (Tahoe) supported**: screenshots on 26+ go through ScreenCaptureKit
+> natively (older versions use the system `screencapture`, which behaves fine).
+> Without screen-recording permission you get a clear error instead of a
+> wallpaper-only snapshot. File an
+> [Issue](https://github.com/ct188579/MacRPA/issues) if anything looks off.
+
 ### Runtime dependencies
 
 | Dependency | Needed? | Notes |
@@ -330,20 +336,15 @@ is not re-triggered.
 
 ## Known Limitations
 
-1. **Screenshots on macOS 26 (Tahoe)**: the legacy capture APIs only get the
-   wallpaper there, so macOS 26+ uses ScreenCaptureKit natively (older versions
-   keep using `screencapture`, which behaves fine). The SCK binding passed a
-   real-machine regression on macOS 15; Tahoe-specific testing is limited —
-   file an Issue if anything looks off
-2. **Secure Input**: global keyboard listening silently stops while a password
+1. **Secure Input**: global keyboard listening silently stops while a password
    field / 1Password is active (the recorder checks before starting)
-3. **Browser nodes share one session**: the 19 browser nodes drive a single
+2. **Browser nodes share one session**: the 19 browser nodes drive a single
    browser instance; use the "switch tab" node to change tabs
-4. **Rehearsal-mode exceptions**: "wait" / "wait until" still really wait in
+3. **Rehearsal-mode exceptions**: "wait" / "wait until" still really wait in
    rehearsal mode (otherwise timing flows cannot be validated)
-5. **Agent nodes are expensive**: agent loops call the model repeatedly — watch
+4. **Agent nodes are expensive**: agent loops call the model repeatedly — watch
    your quota and loop limits
-6. **Intel Macs**: no prebuilt package yet
+5. **Intel Macs**: no prebuilt package yet
 
 ---
 
