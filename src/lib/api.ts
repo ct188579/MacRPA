@@ -99,6 +99,38 @@ export const api = {
   restartApp: () => call<void>("restart_app"),
   openPrivacyPane: (pane: "accessibility" | "screen" | "automation" | "full_disk") =>
     call<void>("open_privacy_pane", { pane }),
+
+  // ---- 系统通知（notify 节点）----
+
+  /**
+   * 系统通知权限是否已授予。
+   *
+   * 返回 `null` = 当前环境查不了：浏览器 dev 没有后端；未打包的裸二进制
+   * 没注册通知插件（UNUserNotificationCenter 一碰就崩）。这两种情况引擎
+   * 都走 osascript 兜底，权限无从谈起。
+   */
+  async notifyPermissionGranted(): Promise<boolean | null> {
+    if (!isTauri()) return null;
+    try {
+      return await invoke<boolean>("plugin:notification|is_permission_granted");
+    } catch {
+      return null;
+    }
+  },
+  /** 申请系统通知权限（弹系统授权框）。返回 null = 环境不支持。 */
+  async requestNotifyPermission(): Promise<boolean | null> {
+    if (!isTauri()) return null;
+    try {
+      return (
+        (await invoke<string>("plugin:notification|request_permission")) ===
+        "granted"
+      );
+    } catch {
+      return null;
+    }
+  },
+  /** 打开 系统设置 → 通知（权限被拒绝后的手动入口）。 */
+  openNotificationSettings: () => call<void>("open_notification_settings"),
   listApps: () => call<AppInfo[]>("list_apps"),
   /** 本机已安装的 App（扫 .app bundle）。refresh=true 重新扫描。 */
   listInstalledApps: (refresh = false) =>

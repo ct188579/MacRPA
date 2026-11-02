@@ -27,6 +27,9 @@ tauri-plugin-deep-link = "2"
 # .app.tar.gz 原地替换 → 重启。无签名分发也走这条路（见 README「发布与更新」）。
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+# 系统通知（UNUserNotificationCenter）：notify 节点改走应用自己的权限，
+# 通知归属 MacRPA 而不是 osascript 背后的「脚本编辑器」。
+tauri-plugin-notification = "2"
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

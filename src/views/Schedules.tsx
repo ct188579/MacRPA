@@ -5,6 +5,7 @@ import type {
   EmailTriggerStatus,
   EmailAccountView,
   FlowSummary,
+  HotkeyBindingInfo,
   HotkeyParse,
   HotkeyServiceInfo,
   LoginItemStatus,
@@ -386,6 +387,36 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
       await load();
       setErr(null);
       flash(t("已为「{name}」添加热键 {key}", { name: flow.name, key: hkHint.display }));
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setHkBusy(false);
+    }
+  };
+
+  /** 删除一条热键绑定：从流程 triggers 里摘掉对应项，再让服务重建注册表。 */
+  const removeHotkeyBinding = async (b: HotkeyBindingInfo) => {
+    setHkBusy(true);
+    try {
+      const flow = await api.getFlow(b.flow_id);
+      const triggers = flow.triggers ?? [];
+      // index 是注册时的快照，流程可能已被编辑过：先按 index+combo 校验，
+      // 对不上再按 combo 找（addHotkey 挡了同流程重复组合键，最多一条）
+      let idx = triggers.findIndex(
+        (tr, i) => i === b.index && tr.type === "hotkey" && tr.combo === b.combo
+      );
+      if (idx < 0)
+        idx = triggers.findIndex((tr) => tr.type === "hotkey" && tr.combo === b.combo);
+      if (idx < 0) {
+        setErr(t("流程已修改，找不到 {key} 这个热键触发器，请刷新后再试", { key: b.display }));
+        return;
+      }
+      await api.saveFlow({ ...flow, triggers: triggers.filter((_, i) => i !== idx) });
+      // 注册表是从流程文件读出来的，删完重建一次，组合键才真正从监听里摘掉
+      if (hk?.running) await api.reloadHotkeys();
+      await load();
+      setErr(null);
+      flash(t("已删除「{name}」的热键 {key}", { name: b.flow_name, key: b.display }));
     } catch (e) {
       setErr(errText(e));
     } finally {
@@ -992,6 +1023,17 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
                           {b.state === "conflict" ? t("冲突") : t("不可用")}
                         </Badge>
                       )}
+                      {/* 删除用静默的危险色，和触发器表格里的删除按钮同一套 */}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="h-7 w-7 p-0 text-[var(--ink-3)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                        disabled={hkBusy}
+                        onClick={() => removeHotkeyBinding(b)}
+                        title={t("从流程里删掉这个热键触发器")}
+                      >
+                        <Icon name="trash" size={12} />
+                      </Button>
                     </div>
                   ))}
                   {hk.bindings.some((b) => b.detail) && (

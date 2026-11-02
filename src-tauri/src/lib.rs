@@ -28,6 +28,7 @@ mod keychain;
 mod login;
 mod mcp;
 mod menubar;
+mod notification;
 mod recorder;
 mod settings;
 mod snapshots;
@@ -66,14 +67,23 @@ pub fn run() {
         std::process::exit(code);
     }
 
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .manage(AppState::new())
         // macrpa:// URL scheme：打包时把 scheme 写进 Info.plist，
         // 运行时把 Apple Events 转成统一入口（setup 里的 handle_url）
         .plugin(tauri_plugin_deep_link::init())
         // 在线热更新（见 tauri.conf.json 的 plugins.updater：公钥 + latest.json 地址）
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_process::init());
+    // 通知插件只在打包环境注册：裸二进制没有 bundle id，UNUserNotificationCenter
+    // 一碰就抛 NSException 把整个进程 abort 掉（热键闪退同款事故）。
+    // 裸二进制里 notify 节点回落 osascript，插件就不注册了。
+    let builder = if crate::notification::running_in_bundle() {
+        builder.plugin(tauri_plugin_notification::init())
+    } else {
+        builder
+    };
+    builder
         // 菜单栏「MacRPA → 设置…」：原生菜单的点击到不了 React，转发成事件
         .on_menu_event(|app, event| {
             menubar::handle_event(app, event.id().as_ref());
@@ -88,6 +98,8 @@ pub fn run() {
             // 装菜单栏。语言先用中文，前端挂载后如果选了英文会再调一次重建。
             menubar::install(app.handle(), "zh");
             let state = app.state::<AppState>();
+            // notify 节点走应用自己的通知权限（归属 MacRPA 而不是「脚本编辑器」）
+            state.install_notifier(app.handle().clone());
             if hotkeys::autostart(&state.data_dir) {
                 let svc = state.hotkeys.clone();
                 let ctx = state.ctx();
@@ -254,6 +266,7 @@ pub fn run() {
             commands::notify::bark_view,
             commands::notify::save_bark,
             commands::notify::test_bark,
+            commands::notify::open_notification_settings,
             commands::notify::webhooks_view,
             commands::notify::save_webhook,
             commands::notify::delete_webhook,
@@ -299,11 +312,32 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("MacRPA 启动失败")
-        .run(|_, event| {
+        .run(|app, event| match event {
+            // 关掉最后一个窗口**不退出**：热键 / 定时 / webhook 都是常驻服务，
+            // 进程一没它们全陪葬。热键 tap 是 ListenOnly 旁听不吞键，按 ⌘W 这类
+            // "关窗口"快捷键时流程照跑、但系统同时把 MacRPA 自己的窗口关了
+            // ——默认行为下进程跟着退出，用户看到的就是"一按热键就闪退"。
+            // code = Some 的退出是显式退出（⌘Q / 更新重启 / 登出），照常放行。
+            tauri::RunEvent::ExitRequested { code, api, .. } => {
+                if code.is_none() {
+                    api.prevent_exit();
+                }
+            }
+            // Dock 图标点击：窗口被 ⌘W 关掉后从这里找回来
+            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
+                if !has_visible_windows {
+                    use tauri::Manager;
+                    if let Some(w) = app.get_webview_window("main") {
+                        let _ = w.show();
+                        let _ = w.set_focus();
+                    }
+                }
+            }
             // 正常退出前把 MCP 服务进程收掉，别留一堆孤儿 node 进程
-            if let tauri::RunEvent::Exit = event {
+            tauri::RunEvent::Exit => {
                 macrpa_core::mcp::shutdown_pool();
             }
+            _ => {}
         });
 }
 
@@ -532,6 +566,8 @@ pub fn execute_flow_full(
         email: email::engine_config(&ctx.data_dir),
         // Bark 默认值：热键/定时触发的流程也得推到同一台手机
         bark: settings::bark_config(&ctx.data_dir),
+        // 系统通知：打包环境走应用自己的权限（归属 MacRPA），裸二进制回落 osascript
+        notify: ctx.notify.clone(),
         // 群机器人通道同理：地址是凭证，只能从设置来
         webhooks: settings::webhook_channels(&ctx.data_dir),
         custom_nodes: custom_nodes::engine_config(&ctx.data_dir),

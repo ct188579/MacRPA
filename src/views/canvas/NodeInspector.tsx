@@ -88,6 +88,89 @@ interface Props {
   onBpSet: (spec: BreakpointSpec | null) => void;
 }
 
+/**
+ * 通知节点的权限区。旧实现走 osascript，通知归属「脚本编辑器」，那边权限
+ * 默认是关的，通知就静默消失；现在引擎走应用自己的 UNUserNotificationCenter，
+ * 这里负责把授权状态摆出来：能申请就申请，被拒过就引导去系统设置。
+ */
+function NotifyPermissionCard() {
+  const [state, setState] = useState<
+    "loading" | "granted" | "undetermined" | "denied" | "unsupported"
+  >("loading");
+
+  useEffect(() => {
+    let alive = true;
+    api.notifyPermissionGranted().then((granted) => {
+      if (alive)
+        setState(
+          granted === null ? "unsupported" : granted ? "granted" : "undetermined",
+        );
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const request = async () => {
+    const next = await api.requestNotifyPermission();
+    if (next === null) setState("unsupported");
+    else setState(next ? "granted" : "denied");
+  };
+
+  if (state === "loading") return null;
+
+  if (state === "granted") {
+    return (
+      <Alert className="grid-cols-[auto_1fr] gap-x-2">
+        <span>◈</span>
+        <div className="small">
+          {t("系统通知权限已授予，通知会以 MacRPA 的名义弹出。")}
+        </div>
+      </Alert>
+    );
+  }
+
+  if (state === "unsupported") {
+    return (
+      <Alert variant="warning" className="grid-cols-[auto_1fr] gap-x-2">
+        <span>◈</span>
+        <div className="small">
+          {t(
+            "开发环境（未打包）走 osascript 兜底，通知归属「脚本编辑器」。打包成 .app 后，这里可以查看并申请通知权限。",
+          )}
+        </div>
+      </Alert>
+    );
+  }
+
+  return (
+    <Alert variant="warning" className="grid-cols-[auto_1fr] gap-x-2">
+      <span>◈</span>
+      <div className="col" style={{ gap: 8 }}>
+        <span className="small">
+          {state === "denied"
+            ? t("通知权限被拒绝，系统不会显示任何通知。到「系统设置 → 通知」把 MacRPA 重新打开。")
+            : t("还没申请过系统通知权限。点下面的按钮，在系统对话框里点「允许」。")}
+        </span>
+        <div className="row" style={{ gap: 8 }}>
+          {state !== "denied" && (
+            <Button size="sm" variant="outline" onClick={request}>
+              {t("申请通知权限")}
+            </Button>
+          )}
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => api.openNotificationSettings().catch(() => {})}
+          >
+            {t("打开系统设置")}
+          </Button>
+        </div>
+      </div>
+    </Alert>
+  );
+}
+
 export default function NodeInspector({
   node,
   apps,
@@ -205,6 +288,7 @@ export default function NodeInspector({
           {node.type === "mcp_call" && (
             <McpArgsField node={node} flowVars={varNames} onChange={onChange} />
           )}
+          {node.type === "notify" && <NotifyPermissionCard />}
         </div>
 
         {/* 高级 */}

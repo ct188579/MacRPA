@@ -2944,6 +2944,9 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         kind: "text",
         picker: "save",
         placeholder: "~/Pictures/网页.png",
+        // 不给默认名的话，另存为面板会预填 "untitled" 且不带扩展名，
+        // 存出来的文件就不是图片了
+        pickerName: "网页截图.png",
         hint: "目录不存在会自动创建；路径存进同名变量供下游使用",
       },
     ],

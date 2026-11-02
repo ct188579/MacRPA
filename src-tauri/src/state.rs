@@ -35,6 +35,8 @@ pub struct RunCtx {
     /// 调试登记表。热键 / 定时触发的运行不挂断点，所以那边永远是空的；
     /// 但共享同一份表，界面轮询时不必区分"这次是谁触发的"。
     pub debug: Arc<crate::debug::DebugRegistry>,
+    /// 系统通知发送端口。`None` = 引擎回落 osascript（裸二进制 / 测试）。
+    pub notify: Option<macrpa_core::engine::Notifier>,
 }
 
 impl RunCtx {
@@ -61,6 +63,9 @@ pub struct AppState {
     pub recorder: RecorderService,
     /// 热键服务。应用常驻时监听按键，命中就跑对应流程。
     pub hotkeys: Arc<HotkeyService>,
+    /// 系统通知发送端口。setup 时装上（打包环境）；裸二进制没有，
+    /// notify 节点回落 osascript。OnceLock：装一次，后续 ctx() 都读它。
+    pub notify: std::sync::OnceLock<macrpa_core::engine::Notifier>,
     pub data_dir: PathBuf,
     /// MCP 插件的探测结果（工具列表 / 上次错误）。
     ///
@@ -122,6 +127,7 @@ impl AppState {
             runs: Arc::new(Mutex::new(Vec::new())),
             recorder: RecorderService::new(),
             hotkeys: Arc::new(HotkeyService::new()),
+            notify: Default::default(),
             data_dir,
             mcp_probes: Default::default(),
             installed: Mutex::new(None),
@@ -159,7 +165,13 @@ impl AppState {
             data_dir: self.data_dir.clone(),
             cancel: self.cancel.clone(),
             debug: self.debug.clone(),
+            notify: self.notify.get().cloned(),
         }
+    }
+
+    /// setup 时装上系统通知端口。OnceLock 语义：重复调用以第一次为准。
+    pub fn install_notifier(&self, handle: tauri::AppHandle) {
+        let _ = self.notify.set(crate::notification::make_notifier(handle));
     }
 
     /// 当前流程工作目录（界面上「文件」页签的根）。

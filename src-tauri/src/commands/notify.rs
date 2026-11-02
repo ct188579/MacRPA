@@ -10,6 +10,19 @@ use crate::settings::{self, BarkView, FailureNotify, WebhookView};
 use crate::state::AppState;
 use macrpa_core::webhook::Kind;
 
+/// 打开 系统设置 → 通知。通知节点属性面板的「打开系统设置」按钮用。
+///
+/// MacRPA 要等第一次请求过授权才会出现在这个列表里，所以面板的引导
+/// 顺序是：先「申请通知权限」，被拒绝过才来这里手动打开。
+#[tauri::command]
+pub fn open_notification_settings() -> Result<(), String> {
+    std::process::Command::new("open")
+        .arg("x-apple.systempreferences:com.apple.preference.notifications")
+        .spawn()
+        .map(|_| ())
+        .map_err(|e| format!("无法打开系统设置：{e}"))
+}
+
 #[tauri::command]
 pub fn bark_view(state: State<'_, AppState>) -> BarkView {
     settings::bark_view(&state.data_dir)

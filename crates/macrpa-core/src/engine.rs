@@ -71,6 +71,19 @@ pub struct RunReport {
     pub variables: HashMap<String, Value>,
 }
 
+/// 系统通知发送回调的包装。
+///
+/// 单独包一层只为两件事：让 `RunOptions` 的 `derive(Debug)` 通过
+/// （闭包没有 Debug），以及给这个端口一个具名类型方便壳层构造。
+#[derive(Clone)]
+pub struct Notifier(pub std::sync::Arc<dyn Fn(&str, &str) -> Result<(), String> + Send + Sync>);
+
+impl std::fmt::Debug for Notifier {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Notifier(<callback>)")
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct RunOptions {
     /// 只做目标解析与断言，不执行写操作（安全演练）。
@@ -123,6 +136,12 @@ pub struct RunOptions {
     /// 每条流程都抄一遍既啰嗦又容易抄错。节点里填了仍然优先，
     /// 这样"临时推到另一台设备"不需要改设置。
     pub bark: crate::bark::BarkConfig,
+    /// 本机系统通知的发送端口。`None` = 走 osascript 兜底（测试 / 裸二进制）。
+    ///
+    /// 为什么是回调而不是 core 直接依赖通知框架：通知归属哪个 App 由进程的
+    /// bundle 决定，只有壳层知道该不该走 UNUserNotificationCenter；
+    /// core 保持无 UI / 无框架依赖，测试环境也省得真弹通知。
+    pub notify: Option<Notifier>,
     /// 可用的群机器人通道（企业微信 / 飞书 / 钉钉 / Slack）。
     ///
     /// 和 Bark 不同的地方：这里存的是**整张表**，因为一个人可能同时配
@@ -208,6 +227,7 @@ impl Default for RunOptions {
             email: Vec::new(),
             email_timeout_secs: crate::email::DEFAULT_TIMEOUT_SECS,
             bark: crate::bark::BarkConfig::default(),
+            notify: None,
             webhooks: Vec::new(),
             custom_nodes: Vec::new(),
             param_overrides: std::collections::HashMap::new(),
@@ -3237,15 +3257,32 @@ impl<'a> Engine<'a> {
                 if self.opts.dry_run {
                     return Ok(NodeOutcome::ok("[演练] 跳过通知".into()));
                 }
-                let script = format!(
-                    "display notification {} with title {}",
-                    applescript_quote(&self.resolve_text(body)),
-                    applescript_quote(&self.resolve_text(title))
-                );
-                let _ = std::process::Command::new("osascript")
-                    .arg("-e")
-                    .arg(script)
-                    .output();
+                let title = self.resolve_text(title);
+                let body = self.resolve_text(body);
+                // 有端口走应用自己的通知权限（归属 MacRPA，可查询可申请）；
+                // 没有端口（测试 / 裸二进制）回落 osascript——通知归属
+                // 「脚本编辑器」，那边权限被关时系统会静默吞掉，报错也拿不到。
+                if let Some(send) = &self.opts.notify {
+                    (send.0)(&title, &body).map_err(CoreError::Other)?;
+                } else {
+                    let script = format!(
+                        "display notification {} with title {}",
+                        applescript_quote(&body),
+                        applescript_quote(&title)
+                    );
+                    let out = std::process::Command::new("osascript")
+                        .arg("-e")
+                        .arg(script)
+                        .output()
+                        .map_err(|e| CoreError::Other(format!("无法运行 osascript：{e}")))?;
+                    if !out.status.success() {
+                        let stderr = String::from_utf8_lossy(&out.stderr);
+                        return Err(CoreError::Other(format!(
+                            "osascript 通知失败：{}",
+                            stderr.trim()
+                        )));
+                    }
+                }
                 Ok(NodeOutcome::ok("已发送通知".into()))
             }
 
@@ -4509,6 +4546,13 @@ impl<'a> Engine<'a> {
                 if path.trim().is_empty() {
                     return Err(CoreError::Other("网页截图节点没有指定保存路径".into()));
                 }
+                // CDP 截图回的是 PNG 字节流。路径没带扩展名（另存为面板里删掉了
+                // 后缀，或旧版默认名 untitled）会存出一张"不是图片的图片"——补上
+                let path = if std::path::Path::new(&path).extension().is_none() {
+                    format!("{path}.png")
+                } else {
+                    path
+                };
                 if self.opts.dry_run {
                     return Ok(NodeOutcome::ok(format!("[演练] 将截图 → {path}")));
                 }

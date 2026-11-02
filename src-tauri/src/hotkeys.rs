@@ -397,6 +397,7 @@ mod tests {
             data_dir: std::env::temp_dir(),
             cancel: Arc::new(crate::cancel::CancelRegistry::default()),
             debug: Arc::new(crate::debug::DebugRegistry::default()),
+            notify: None,
         };
         let err = service.start(ctx).unwrap_err();
         assert!(err.contains("没有任何热键触发器"), "{err}");
