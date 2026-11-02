@@ -377,10 +377,6 @@ the unlimited funnel; the paid licenses exist for three real needs —
 - When redistributing under AGPL-3.0, keep the copyright notice and the full
   license text intact; do not remove or alter the original licensing information
 
-**Contribute instead of paying**: write tutorials, submit PRs, translate the
-docs or build official templates — trade content for a team license, and help
-us thicken the MacRPA ecosystem.
-
 **Purchase / inquiries**: state the tier you need and the licensee name
 (company or individual) — replies within 24 hours.
 
