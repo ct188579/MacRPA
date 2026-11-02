@@ -434,8 +434,6 @@ import / export and snapshot restore support.
 
 Issues and pull requests are welcome.
 
-<!-- TODO: CONTRIBUTING.md / code of conduct -->
-
 ---
 
 ## Disclaimer

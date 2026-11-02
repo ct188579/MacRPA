@@ -399,8 +399,6 @@ MacRPA 采用**双授权**：AGPL-3.0 + 商业授权（完整文本见 [LICENSE]
 
 欢迎提交 Issue 和 PR。
 
-<!-- TODO: CONTRIBUTING.md / 行为准则 -->
-
 ---
 
 ## 免责声明
