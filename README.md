@@ -222,6 +222,8 @@ MacRPA 需要三项系统权限，**缺一不可**：
 
 ### 架构
 
+![MacRPA 系统架构](images/macrpa-architecture.svg)
+
 ```
 MacRPA
 ├── src/                    前端（React 18 + TypeScript + Vite）

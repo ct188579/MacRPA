@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1360" height="900" viewBox="0 0 1360 900" font-family="-apple-system, 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerUnits="userSpaceOnUse" orient="auto" markerWidth="8" markerHeight="8">
+      <path d="M1 1 L7 4 L1 7 Z" fill="#3d4450"/>
+    </marker>
+  </defs>
+  <rect width="1360" height="900" fill="#ffffff"/>
+  <text x="56" y="58" font-size="26" font-weight="700" fill="#16191d">MacRPA Architecture</text>
+  <text x="56" y="86" font-size="13" fill="#6b727d">Entry triggers → Presentation → IPC Bridge → Execution Core → System &amp; Data</text>
+
+  <rect x="56" y="120" width="180" height="312" rx="10" fill="#fbfbfc" stroke="#e4e7eb"/>
+  <text x="74" y="146" font-size="13" font-weight="600" fill="#16191d">Entry / Triggers</text>
+  <text x="74" y="166" font-size="11" fill="#6b727d">Where a flow starts</text>
+  <rect x="72" y="176" width="148" height="54" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="84" y="196" font-size="12" font-weight="600" fill="#16191d">Manual run</text>
+  <text x="84" y="214" font-size="10.5" fill="#6b727d">Canvas · dry run</text>
+  <rect x="72" y="240" width="148" height="54" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="84" y="260" font-size="12" font-weight="600" fill="#16191d">Scheduled</text>
+  <text x="84" y="278" font-size="10.5" fill="#6b727d">cron · folder watch</text>
+  <rect x="72" y="304" width="148" height="54" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="84" y="324" font-size="12" font-weight="600" fill="#16191d">Webhook</text>
+  <text x="84" y="342" font-size="10.5" fill="#6b727d">HTTP callback</text>
+  <rect x="72" y="368" width="148" height="54" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="84" y="388" font-size="12" font-weight="600" fill="#16191d">Email · Hotkey</text>
+  <text x="84" y="406" font-size="10.5" fill="#6b727d">macrpa:// deep link</text>
+
+  <rect x="280" y="120" width="1024" height="156" rx="10" fill="#f7f8f9" stroke="#e4e7eb"/>
+  <text x="304" y="146" font-size="14" font-weight="600" fill="#16191d">Presentation · UI</text>
+  <text x="1280" y="146" font-size="11.5" fill="#6b727d" text-anchor="end">Where users compose, run and review flows</text>
+  <rect x="308" y="164" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="324" y="190" font-size="12.5" font-weight="600" fill="#16191d">Flow Canvas</text>
+  <text x="324" y="212" font-size="11" fill="#6b727d">Drag nodes · validate edges</text>
+  <text x="324" y="230" font-size="11" fill="#6b727d">Inspector · variable hints</text>
+  <rect x="554" y="164" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="570" y="190" font-size="12.5" font-weight="600" fill="#16191d">Library &amp; History</text>
+  <text x="570" y="212" font-size="11" fill="#6b727d">Flows · templates · run logs</text>
+  <text x="570" y="230" font-size="11" fill="#6b727d">Replay and results</text>
+  <rect x="800" y="164" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="816" y="190" font-size="12.5" font-weight="600" fill="#16191d">Recorder &amp; Market</text>
+  <text x="816" y="212" font-size="11" fill="#6b727d">Record actions into flows</text>
+  <text x="816" y="230" font-size="11" fill="#6b727d">One-click MCP install</text>
+  <rect x="1046" y="164" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="1062" y="190" font-size="12.5" font-weight="600" fill="#16191d">AI &amp; Settings</text>
+  <text x="1062" y="212" font-size="11" fill="#6b727d">Build or fix flows in chat</text>
+  <text x="1062" y="230" font-size="11" fill="#6b727d">Model endpoints · permissions</text>
+
+  <rect x="280" y="306" width="1024" height="126" rx="10" fill="#f7f8f9" stroke="#e4e7eb"/>
+  <text x="304" y="332" font-size="14" font-weight="600" fill="#16191d">Bridge · Tauri IPC</text>
+  <text x="1280" y="332" font-size="11.5" fill="#6b727d" text-anchor="end">The only channel between the frontend and Rust</text>
+  <rect x="308" y="350" width="230" height="64" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="324" y="374" font-size="12.5" font-weight="600" fill="#16191d">Command Interface</text>
+  <text x="324" y="394" font-size="11" fill="#6b727d">113 invoke commands</text>
+  <rect x="554" y="350" width="230" height="64" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="570" y="374" font-size="12.5" font-weight="600" fill="#16191d">State &amp; Workspace</text>
+  <text x="570" y="394" font-size="11" fill="#6b727d">Settings · vars · snapshots</text>
+  <rect x="800" y="350" width="230" height="64" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="816" y="374" font-size="12.5" font-weight="600" fill="#16191d">Trigger Gateway</text>
+  <text x="816" y="394" font-size="11" fill="#6b727d">Webhook · hotkey · deep link</text>
+  <rect x="1046" y="350" width="230" height="64" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="1062" y="374" font-size="12.5" font-weight="600" fill="#16191d">Update &amp; Notify</text>
+  <text x="1062" y="394" font-size="11" fill="#6b727d">Hot update · notifications</text>
+  <rect x="280" y="462" width="1024" height="176" rx="10" fill="#f7f8f9" stroke="#e4e7eb"/>
+  <text x="304" y="488" font-size="14" font-weight="600" fill="#16191d">Execution Core · Rust</text>
+  <text x="1280" y="488" font-size="11.5" fill="#6b727d" text-anchor="end">Turns a flow graph into a real run</text>
+  <rect x="308" y="506" width="230" height="104" rx="8" fill="#e8f6ef" stroke="#b9e3d1"/>
+  <text x="324" y="532" font-size="12.5" font-weight="700" fill="#0b7a55">Execution Engine</text>
+  <text x="324" y="556" font-size="11" fill="#0b7a55">Conditions · loops · parallel</text>
+  <text x="324" y="574" font-size="11" fill="#0b7a55">Subflows · breakpoints · step</text>
+  <text x="324" y="592" font-size="11" fill="#0b7a55">Dry run (zero side effects)</text>
+  <rect x="554" y="506" width="230" height="104" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="570" y="532" font-size="12.5" font-weight="600" fill="#16191d">Node Executor</text>
+  <text x="570" y="556" font-size="11" fill="#6b727d">116 nodes · 9 categories</text>
+  <text x="570" y="574" font-size="11" fill="#6b727d">Per-node dispatch · retries</text>
+  <text x="570" y="592" font-size="11" fill="#6b727d">Branch match · parallel join</text>
+  <rect x="800" y="506" width="230" height="104" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="816" y="532" font-size="12.5" font-weight="600" fill="#16191d">Capability Services</text>
+  <text x="816" y="556" font-size="11" fill="#6b727d">AI · browser · MCP</text>
+  <text x="816" y="574" font-size="11" fill="#6b727d">Office docs · messaging</text>
+  <text x="816" y="592" font-size="11" fill="#6b727d">Web scraping · imaging</text>
+  <rect x="1046" y="506" width="230" height="104" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="1062" y="532" font-size="12.5" font-weight="600" fill="#16191d">Expressions &amp; Vars</text>
+  <text x="1062" y="556" font-size="11" fill="#6b727d">Template eval · conditions</text>
+  <text x="1062" y="574" font-size="11" fill="#6b727d">Global vars · context passing</text>
+  <text x="1062" y="592" font-size="11" fill="#6b727d">Transforms · JSON parsing</text>
+
+  <rect x="280" y="668" width="1024" height="156" rx="10" fill="#f7f8f9" stroke="#e4e7eb"/>
+  <text x="304" y="694" font-size="14" font-weight="600" fill="#16191d">System &amp; Data Foundation</text>
+  <text x="1280" y="694" font-size="11.5" fill="#6b727d" text-anchor="end">System capabilities, local data, external services</text>
+  <rect x="308" y="712" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="324" y="738" font-size="12.5" font-weight="600" fill="#16191d">System Automation</text>
+  <text x="324" y="760" font-size="11" fill="#6b727d">Accessibility · input synth</text>
+  <text x="324" y="778" font-size="11" fill="#6b727d">Windows · permission checks</text>
+  <rect x="554" y="712" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="570" y="738" font-size="12.5" font-weight="600" fill="#16191d">Vision &amp; Scripting</text>
+  <text x="570" y="760" font-size="11" fill="#6b727d">Screenshots · OCR · find</text>
+  <text x="570" y="778" font-size="11" fill="#6b727d">AppleScript · Shell</text>
+  <rect x="800" y="712" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="816" y="738" font-size="12.5" font-weight="600" fill="#16191d">Local Storage</text>
+  <text x="816" y="760" font-size="11" fill="#6b727d">Flows · settings · history</text>
+  <text x="816" y="778" font-size="11" fill="#6b727d">Vector store · Keychain</text>
+  <rect x="1046" y="712" width="230" height="84" rx="8" fill="#ffffff" stroke="#e4e7eb"/>
+  <text x="1062" y="738" font-size="12.5" font-weight="600" fill="#16191d">External Services</text>
+  <text x="1062" y="760" font-size="11" fill="#6b727d">AI endpoints · MCP plugins</text>
+  <text x="1062" y="778" font-size="11" fill="#6b727d">Update feed · push channels</text>
+  <g stroke="#3d4450" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M244 200 H274" marker-end="url(#arrow)"/>
+    <path d="M244 380 H274" marker-end="url(#arrow)"/>
+    <path d="M752 278 V302" marker-end="url(#arrow)"/>
+    <path d="M832 302 V278" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <path d="M752 434 V458" marker-end="url(#arrow)"/>
+    <path d="M832 458 V434" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+    <path d="M752 640 V664" marker-end="url(#arrow)"/>
+    <path d="M832 664 V640" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  </g>
+
+  <text x="280" y="846" font-size="11.5" font-weight="600" fill="#16191d">Legend</text>
+  <rect x="330" y="836" width="12" height="12" rx="3" fill="#e8f6ef" stroke="#b9e3d1"/>
+  <text x="350" y="846" font-size="11.5" fill="#6b727d">Execution engine (core)</text>
+  <path d="M520 842 H544" stroke="#3d4450" stroke-width="1.6" fill="none" marker-end="url(#arrow)"/>
+  <text x="554" y="846" font-size="11.5" fill="#6b727d">Calls / IPC down</text>
+  <path d="M700 842 H724" stroke="#3d4450" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#arrow)"/>
+  <text x="734" y="846" font-size="11.5" fill="#6b727d">Results / events back</text>
+</svg>

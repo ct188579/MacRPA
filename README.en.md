@@ -241,6 +241,8 @@ code-signing certificate and the problem goes away: `npm run sign:app`.
 
 ### Architecture
 
+![MacRPA architecture](images/macrpa-architecture-en.svg)
+
 ```
 MacRPA
 ├── src/                    Frontend (React 18 + TypeScript + Vite)
