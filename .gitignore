@@ -38,10 +38,5 @@ target-app*/
 .workbuddy-ai/
 .oil-ui/
 
-# 内部文档：立项分析 / 竞品拆解 / 上线评估，开源版不发布
-MAC_RPA_功能分析与技术可行性.md
-docs/WebRPA_借鉴分析.md
-docs/上线评估报告-*.md
-
 # TS 增量构建缓存
 *.tsbuildinfo
