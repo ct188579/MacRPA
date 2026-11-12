@@ -93,7 +93,13 @@ fn parse_json_obj(text: &str) -> CoreResult<Json> {
     if let Ok(v) = serde_json::from_str::<Json>(t) {
         return Ok(v);
     }
-    let stripped = t
+    // 小模型常把 `reply` 里的换行 / 制表符原样吐出来，严格 JSON 会直接判非法。
+    // 先修掉字符串内部的裸控制字符，再试一次；修不好就继续走下面的容错。
+    let fixed = escape_control_chars(t);
+    if let Ok(v) = serde_json::from_str::<Json>(&fixed) {
+        return Ok(v);
+    }
+    let stripped = fixed
         .trim_start_matches("```json")
         .trim_start_matches("```")
         .trim_end_matches("```")
@@ -105,8 +111,8 @@ fn parse_json_obj(text: &str) -> CoreResult<Json> {
     // 逐对象切：带 reply 的第一份就是答案（重复输出时后面那份是同一内容的美化版）。
     // 没有 reply 的先留着，等整轮扫完还是没有再退而求其次。
     let mut fallback: Option<Json> = None;
-    for (s, e) in json_object_spans(t) {
-        if let Ok(v) = serde_json::from_str::<Json>(&t[s..e]) {
+    for (s, e) in json_object_spans(&fixed) {
+        if let Ok(v) = serde_json::from_str::<Json>(&fixed[s..e]) {
             if v.get("reply").map(|r| r.is_string()).unwrap_or(false) {
                 return Ok(v);
             }
@@ -119,6 +125,46 @@ fn parse_json_obj(text: &str) -> CoreResult<Json> {
         return Ok(v);
     }
     Err(CoreError::Other("输出不是合法 JSON".into()))
+}
+
+/// 把 JSON 字符串字面量里的裸换行 / 制表符转成转义形式。
+///
+/// 只在引号内部动手，字符串外的缩进、换行保持原样；已经转义过的 `\\n`
+/// 由 `escaped` 标志跳过，不会二次转义。
+fn escape_control_chars(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_str = false;
+    let mut escaped = false;
+    for c in s.chars() {
+        if in_str {
+            if escaped {
+                out.push(c);
+                escaped = false;
+                continue;
+            }
+            match c {
+                '\\' => {
+                    out.push(c);
+                    escaped = true;
+                }
+                '"' => {
+                    in_str = false;
+                    out.push(c);
+                }
+                '\n' => out.push_str("\\n"),
+                '\r' => out.push_str("\\r"),
+                '\t' => out.push_str("\\t"),
+                c if c.is_control() => out.push_str(&format!("\\u{:04x}", c as u32)),
+                c => out.push(c),
+            }
+        } else {
+            if c == '"' {
+                in_str = true;
+            }
+            out.push(c);
+        }
+    }
+    out
 }
 
 // ---------------------------------------------------------------- 动作
@@ -231,6 +277,7 @@ fn chat_request<'a>(
         temperature: Some(0.3),
         max_tokens: Some(2000),
         images: images.to_vec(),
+        extra: None,
     }
 }
 
@@ -428,10 +475,17 @@ fn partial_reply_text(raw: &str) -> String {
 }
 
 /// 解析模型输出。模型不听话（回了纯文本 / 包了 markdown 围栏 / action 写错）都要兜住：
-/// JSON 解析失败就整段当回复文本、动作按纯对话处理——
-/// 聊天体验挂掉比动作没触发糟糕得多。
+/// JSON 解析失败先尽量把 `reply` 的开头捞出来，捞不到才整段当文本——聊天体验
+/// 挂掉比动作没触发糟糕得多。
 pub fn parse_assistant_reply(text: &str) -> (String, AssistAction) {
     let Ok(v) = parse_json_obj(text) else {
+        // 整段 JSON 坏掉（常见于输出被 max_tokens 截断）时，别把半截协议原文
+        // 当正文展示：`reply` 字段的开头往往已经能解出来，捞它比展示 `{"reply":"…`
+        // 体面得多；捞不到才退回整段文本。
+        let recovered = partial_reply_text(text).trim().to_string();
+        if !recovered.is_empty() {
+            return (strip_think_tags(&recovered), AssistAction::Chat);
+        }
         return (text.trim().to_string(), AssistAction::Chat);
     };
     let reply = v
@@ -501,12 +555,13 @@ const NODE_CATALOG: &str = r#"## 节点类型（type 字段，snake_case）
   ↳ 注：Excel / Word / PDF 的读写**没有独立节点**，一律用 mcp_call 调内置插件——server 填 "office-excel"（excel_info/excel_read/excel_write/excel_append/excel_set_cells）、"office-word"（word_info/word_read/word_write/word_replace）、"office-pdf"（pdf_info/pdf_extract/pdf_merge/pdf_split/pdf_create）。**word_write 和 pdf_create 的内容参数叫 `markdown`（不是 text）**，必填 `path` + `markdown`。写 Excel 典型写法：{"server":"office-excel","tool":"excel_write","args":"{\"path\":\"~/Downloads/结果.xlsx\",\"sheet\":\"Sheet1\",\"rows\":\"$rows\"}","into":"saved"}。excel_read 存下来的变量是 {rows,records,row_count}：rows 是含表头的二维数组（写回去能原样往返），records 是 {列名:值} 对象数组（遍历用它，$row.姓名 才有效，所以 loop.over 要填 "sheet.records"）。
 控制流：condition{left,op:eq|ne|gt|ge|lt|le|contains|starts_with|is_empty|is_not_empty,right}（出边 label true/false）| loop{count,over,body_entry}（body 边 label body）| wait_until{expr,timeout_ms:30000,interval_ms:200}（expr 为真就继续，用于等文件出现/变量变化，比固定 sleep 稳）| break | continue | parallel{flows:["流程id",…]}（最多 8 条已保存流程同时跑，全部结束才继续；分支变量各跑各的副本，按声明顺序合并，同名以后者为准）
 系统：shell{program,args,into} | apple_script{script,into} | http{method,url,body,headers:["Name: Value"],into,timeout_secs,save_to,mode:"request"|"sse",max_events} | websocket{url,message,max_messages,timeout_secs,into}（收到的消息是 JSON 数组 [{"kind":"text","text":"…"}]） | ssh{host,port:22,user,password,command,timeout_secs:30,into}（远端跑命令，stdout 进 into；密码留空走密钥认证） | open_app{bundle_id,path,wait_ms,wait_window_secs:10,into}（wait_window_secs 是等窗口画出来的上限，0=不等） | file_op{op:copy|move|delete|mkdir,from,to} | clipboard{action:get|set|clear,text,into} | sys_control{action:volume_get|volume_set|mute_on|mute_off|brightness_up|brightness_down|lock|dark_on|dark_off,value,into} | keep_awake{seconds:"1800",keep_display:true} | power{action:display_sleep|sleep|shutdown|restart|logout,delay_secs:"0"}（delay_secs 填秒数则节点立刻返回、到点才息屏/关机，上限 86400） | mac_util{action:empty_trash|trash|zip|unzip|tar_gz|untar_gz|reveal,input,output,into} | file_diff{action:snapshot|compare,dir,baseline,into} | screenshot{into,path,region,target:file|clipboard,delay_secs,display,cursor}（path 留空 = 落临时目录；要长期保留就填绝对路径或 ~/…，支持 $变量，父目录自动建，只填目录会自动起名；target=clipboard 时不产生文件） | ocr{path,langs:"zh-Hans,en-US",fast,into,lines_into} | window{action:activate|raise|move|resize|move_resize|maximize|fullscreen|unfullscreen|minimize|close|info,app,x,y,w,h,title,into}（app 填 bundle id 或应用名；move/resize 要填对应坐标） | sys_info{what:all|front_app|battery|disk|memory|wifi|screen,into}（结果按 $into.键 取，如 $sys.disk.free_gb）
+Android：android{action:launch|tap|type|swipe|key|read_text|screenshot,device,package,by:text|resource_id|content_desc|coordinate,selector,text,x,y,x2,y2,duration_ms,keycode,path,into}（ADB 控制 Android 设备；device 填 `adb devices` 显示的 serial，USB 调试需在手机上授权；type 使用 `adb input text`，中文/表情支持有限；游戏或自绘页面可用坐标点击；read_text 结果写入 into）
 人机协作：notify{title,body}（macOS 本地通知）| bark{key,title,body,group,url,level,sound}（推到 iPhone；key/group/sound/level 留空 = 用设置页「通知」里的默认值，生成流程时优先留空）| webhook{channel,title,body}（推到企业微信 / 飞书 / Slack 群机器人。**channel 一律填 null**——通道 id 是用户本机配置，你拿不到，用户会在属性面板里自己选。**不要把 webhook 地址写进流程**，它是凭证）| human{message,timeout_ms}
 数据库：database{kind:sqlite|mysql|postgresql|mongo,conn,user,password,action:query|exec,sql,into}（mongo 的 sql 填 mongosh 表达式，如 db.users.find({age:{$gt:18}})，连接填 host:port/库名）
 AI：ai{system,prompt,input,into,json,model} | ai_image{prompt,model,size,into}（model 留空 = 设置里的生图模型） | ai_video{prompt,model,duration,size,poll_secs,into}（model 留空 = 设置里的视频模型） | vision{prompt,image,into,click,model,timeout_secs:60}（image 留空则现截一张全屏，模型返回 {found,x,y,text}；click=true 直接点；模型必须支持图片输入） | vector_store{mode:write|query,kb,text,into,top_k:4}（本地向量知识库：write 把 text 向量化后存进库 kb；query 检索最相关的 top_k 条，结果存成 [{text,score}]，把命中的文本拼进 ai 节点的 prompt 就是知识库问答）
 Agent：agent{goal,context,tools,max_steps,allow_destructive,model,temperature,json,into,trace_into}（一个节点内跑完「模型 → 调工具 → 观察 → 再模型」，goal / context 支持 $变量；tools 每行一个「服务.工具」或「服务.*」，内置工具 builtin.http_get / file_read / ax_query / screenshot 只读，builtin.click / type_text / key / open_app 必须逐个点名并把 allow_destructive 设 true——builtin.* 只展开只读的四个。**操作界面时不要输出坐标**：先 builtin.ax_query 拿到 role / title / identifier，再把同样的条件交给 builtin.click / type_text。tools 留空 = 纯推理）
-浏览器：browser_open{browser,headless,port,url,keep_open}（browser 留空 = Chrome 系；填 safari 走系统自带的 safaridriver，需用户先执行一次 sudo safaridriver --enable；Safari 没有无头模式，也不支持 browser_network 抓包和 browser_form 的 iframe）| browser_navigate{url,timeout_ms} | browser_click{selector} | browser_type{selector,text} | browser_wait{selector,state:visible|exists|hidden|gone,timeout_ms} | browser_extract{row,columns:"列名: css @属性",into,limit} | browser_network{action:start|read|stop,wait_ms,into,filter} | browser_download{trigger,dir,into,timeout_ms} | browser_form{action:select|upload|hover|iframe|main,selector,value} | browser_tab{by:first|last|index|title|url|new,value} | browser_read{selector,into} | browser_eval{js,into} | browser_screenshot{path}
-扩展：mcp_call{server,tool,args,into}（调 MCP 插件：office-excel / office-word / office-pdf 是编译进主程序的官方插件，在插件市场点一次「安装」就能用，不需要 Node/Python；Notion 等第三方服务要先在插件市场装成 MCP 插件。args 是 JSON 字符串，整串的 "$变量" 会替换成真实值，表格变量会变成数组） | custom{node,其它字段平铺}（用户自定义节点：node 填清单里的 id，其余字段按清单里该节点的 fields 平铺在节点上，例如 {"type":"custom","node":"erp_stock","sku":"A1","out":"stock"}。**id 是用户本机配置，你只能填用户自己列出来的那几个**——编一个不存在的 id，跑起来会直接报「不在清单里」） | notion{action:query_db|create_page|append_blocks|retrieve,token,target,payload,into}（已从前端面板移除，保留仅兼容旧流程；新流程建议走 mcp_call） | free_api{api,params:["name=value"],into,save_to}（10 个免鉴权接口，api 可选 hash/captcha/qrcode/password/mock/picsum/ping/mgc/bing/bazhan；qrcode/picsum 返回图片必须给 save_to 如 /tmp/qr.png；参数按接口填，如 hash→type=md5,text=内容；qrcode→text；picsum→width,height；ping→url；mgc→msg；bazhan→url） | img_base64{source,data_uri,into}（把本地图片或图片网址转成 base64，本地算不经第三方；data_uri=true 加 data:image/png;base64, 前缀，可直接塞进 <img src> / Markdown） | email_send{account,to,cc,subject,body,html,attachments} | email_read{account,mailbox,query,limit,into,body_into}
+浏览器：browser_open{browser,headless,port,url,keep_open}（browser 留空 = Chrome 系；填 safari 走系统自带的 safaridriver，需用户先执行一次 sudo safaridriver --enable；Safari 没有无头模式，也不支持 browser_network 抓包和 browser_form 的 iframe）| browser_navigate{url,timeout_ms} | browser_click{selector} | browser_type{selector,text,captcha}（captcha 填验证码元素的选择器就自动 OCR 并填入 selector） | browser_wait{selector,state:visible|exists|hidden|gone,timeout_ms} | browser_extract{row,columns:"列名: css @属性",into,limit} | browser_network{action:start|read|stop,wait_ms,into,filter} | browser_download{trigger,dir,into,timeout_ms} | browser_form{action:select|upload|hover|iframe|main,selector,value} | browser_tab{by:first|last|index|title|url|new,value} | browser_read{selector,into} | browser_eval{js,into} | browser_screenshot{path}
+扩展：mcp_call{server,tool,args,into,save_to}（save_to 可选：把工具返回的文本落盘，markitdown 的 convert_to_markdown 用它把 Markdown 存成 .md；调 MCP 插件：office-excel / office-word / office-pdf 是编译进主程序的官方插件，在插件市场点一次「安装」就能用，不需要 Node/Python；Notion 等第三方服务要先在插件市场装成 MCP 插件。args 是 JSON 字符串，整串的 "$变量" 会替换成真实值，表格变量会变成数组） | custom{node,其它字段平铺}（用户自定义节点：node 填清单里的 id，其余字段按清单里该节点的 fields 平铺在节点上，例如 {"type":"custom","node":"erp_stock","sku":"A1","out":"stock"}。**id 是用户本机配置，你只能填用户自己列出来的那几个**——编一个不存在的 id，跑起来会直接报「不在清单里」） | notion{action:query_db|create_page|append_blocks|retrieve,token,target,payload,into}（已从前端面板移除，保留仅兼容旧流程；新流程建议走 mcp_call） | free_api{api,params:["name=value"],into,save_to}（9 个免鉴权接口 + 1 个 ALAPI 会员接口，api 可选 hash/captcha/qrcode/password/mock/picsum/ping/mgc/bing/video_parse（video_parse 需 ALAPI Token）；qrcode/picsum 返回图片必须给 save_to 如 /tmp/qr.png；参数按接口填，如 hash→type=md5,text=内容；qrcode→text；picsum→width,height；ping→url；mgc→msg；video_parse→url） | img_base64{source,data_uri,into}（把本地图片或图片网址转成 base64，本地算不经第三方；data_uri=true 加 data:image/png;base64, 前缀，可直接塞进 <img src> / Markdown） | email_send{account,to,cc,subject,body,html,attachments} | email_read{account,mailbox,query,limit,into,body_into}
 
 ## target 结构（界面节点的 target 字段）
 
@@ -749,6 +804,7 @@ fn chat_flow(cfg: &AiConfig, system: &str, user: &str) -> CoreResult<ai::AiReply
             temperature: Some(0.2),
             max_tokens: Some(budget),
             images: Vec::new(),
+            extra: None,
         };
         match ai::chat(cfg, &req) {
             Err(e) if ai::is_truncated(&e) && budget < CAP => budget = (budget * 2).min(CAP),
@@ -913,6 +969,7 @@ pub fn diagnose_error(cfg: &AiConfig, flow: &Flow, error_text: &str) -> CoreResu
         temperature: Some(0.2),
         max_tokens: Some(1200),
         images: Vec::new(),
+        extra: None,
     };
     let reply = ai::chat(cfg, &req)?;
     Ok(reply.text.trim().to_string())
@@ -990,6 +1047,24 @@ mod tests {
                 path: Some("~/Desktop/a.json".into()),
             }
         );
+    }
+
+    #[test]
+    fn reply_tolerates_bare_newlines_in_json() {
+        // 端点把 reply 里的换行原样吐出来（不是 \n 转义）时，不能被判成非法 JSON
+        let raw = "{\"reply\":\"第一行\n第二行\",\"action\":null}";
+        let (text, _) = parse_assistant_reply(raw);
+        assert_eq!(text, "第一行\n第二行");
+    }
+
+    #[test]
+    fn reply_recovers_from_truncated_json() {
+        // 输出被 max_tokens 截断：只剩半截 reply，也展示已解出的部分而不是协议原文
+        let raw = r#"{"reply":"自定义节点就是往设置里粘一段 JSON 清单\n\n## 1. 清单内容"#;
+        let (text, action) = parse_assistant_reply(raw);
+        assert!(text.starts_with("自定义节点就是往设置里粘一段 JSON 清单"));
+        assert!(!text.starts_with("{\"reply\""));
+        assert_eq!(action, AssistAction::Chat);
     }
 
     // ---- 流式增量解码 ----
@@ -1186,6 +1261,7 @@ mod tests {
             "点击",
             NodeKind::Click {
                 target: Target::default(), // candidates 为空
+                point: None,
                 button: crate::flow::MouseButton::Left,
                 count: 1,
             },

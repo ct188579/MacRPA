@@ -3,6 +3,7 @@ import { isTauri, mockInvoke } from "./mock";
 
 import type {
   AiSettingsView,
+  AndroidDevice,
   AiTestResult,
   AppInfo,
   AppMeta,
@@ -144,6 +145,7 @@ export const api = {
    */
   setMenuLanguage: (lang: "zh" | "en") => call<void>("set_menu_language", { lang }),
   cursorPosition: () => call<Point>("cursor_position"),
+  androidDevices: () => call<AndroidDevice[]>("android_devices"),
 
   // ---- 拾取器 ----
   snapshotApp: (pid: number, depth = 12) =>
@@ -266,6 +268,8 @@ export const api = {
     image?: { baseUrl?: string; model?: string; apiKey?: string };
     video?: { baseUrl?: string; model?: string; apiKey?: string };
     embed?: { baseUrl?: string; model?: string; apiKey?: string };
+    /** 验证码 OCR 端点。同上三态；留空 = 用本机 OCR */
+    ocr?: { baseUrl?: string; model?: string; apiKey?: string };
   }) =>
     call<AiSettingsView>("save_ai_settings", {
       baseUrl: s.baseUrl ?? null,
@@ -281,6 +285,11 @@ export const api = {
         baseUrl: s.video.baseUrl ?? null,
         model: s.video.model ?? null,
         apiKey: s.video.apiKey ?? null,
+      },
+      ocr: s.ocr && {
+        baseUrl: s.ocr.baseUrl ?? null,
+        model: s.ocr.model ?? null,
+        apiKey: s.ocr.apiKey ?? null,
       },
       embed: s.embed && {
         baseUrl: s.embed.baseUrl ?? null,

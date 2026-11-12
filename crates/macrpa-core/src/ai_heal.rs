@@ -92,6 +92,7 @@ pub fn suggest(
         temperature: Some(0.0),
         max_tokens: Some(200),
         images: Vec::new(),
+        extra: None,
     };
     let reply = crate::ai::chat(cfg, &req)?;
     Ok(parse_reply(&reply.text, views.len()))

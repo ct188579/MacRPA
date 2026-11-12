@@ -40,7 +40,7 @@ your machine.
 | Current version | v0.1.0 |
 | Platform | macOS 13.0+ (Apple Silicon) |
 | Bundle ID | `com.macrpa.app` |
-| Available nodes | **116** (9 categories, plus 1 placeholder stub) |
+| Available nodes | **115** (9 categories, plus 1 placeholder stub) |
 | Triggers | **7 trigger types** + `macrpa://` deep links |
 | MCP plugins | **22** one-click presets |
 | Installer size | ≈ 11 MB DMG (no Electron) |
@@ -67,13 +67,13 @@ your machine.
   global hotkeys, webhooks, inbound email, login item, `macrpa://` deep links
 - **Local-first**: secrets in the macOS Keychain, flows / settings / history as
   local files, OCR via the system Vision framework — fully offline
-- **Deep AI integration**: four model tiers (chat / image / video / embedding),
-  a conversational AI assistant that builds and repairs flows, and Agent loops
-  (observe → decide → act → deliver)
+- **Deep AI integration**: five model tiers (chat / image / video / embedding /
+  captcha OCR), a conversational AI assistant that builds and repairs flows, and
+  Agent loops (observe → decide → act → deliver)
 - **Extensible**: 22 MCP plugin presets become canvas nodes in one click; define
   custom nodes with a single JSON file
 
-### Nodes: 116 available (9 categories)
+### Nodes: 115 available (9 categories)
 
 | Category | Count | Examples |
 | --- | --- | --- |
@@ -87,7 +87,7 @@ your machine.
 | Human-in-the-loop | 6 | system notification, Bark push, webhook push (WeCom / Feishu / Slack), human takeover, email send / receive |
 | Extensions | 3 | sub-flow, MCP plugin call |
 
-> 117 entries in total: **116 usable** + 1 placeholder stub. Destructive nodes
+> 116 entries in total: **115 usable** + 1 placeholder stub. Destructive nodes
 > (move to trash, empty trash, shut down, restart, log out, send email, …)
 > should be verified in rehearsal mode first.
 
@@ -106,14 +106,15 @@ your machine.
 
 ### AI
 
-- **Four model tiers**: chat / image / video / embedding, each with its own
-  endpoint, model and API key (OpenAI-compatible), with field-level fallback
+- **Five model tiers**: chat / image / video / embedding / captcha OCR, each with
+  its own endpoint, model and API key (OpenAI-compatible), with field-level fallback
 - **AI assistant**: build or modify flows in natural language, aware of the
   current canvas; results are saved straight into the workspace folder
 - **Agent nodes**: observe → decide → act → deliver loops, sub-agent handoff
   and memory
-- **Vision**: OCR (system Vision, offline), vision-based clicking, AI image /
-  video generation (requires the corresponding model)
+- **Vision**: OCR (system Vision, offline), captcha recognition (uses the
+  "Captcha model" to read the image, falling back to system OCR when unset),
+  vision-based clicking, AI image / video generation (requires the corresponding model)
 - **Baidu Translate**: general text translation and LLM translation nodes
 
 ### MCP & extensions
@@ -134,7 +135,7 @@ your machine.
   <tr>
     <td width="50%" align="center">
       <img src="images/home_en.png" alt="Visual canvas" />
-      <br /><sub><b>Visual canvas</b> — drag 116 node types onto the canvas and wire them into flows</sub>
+      <br /><sub><b>Visual canvas</b> — drag 115 node types onto the canvas and wire them into flows</sub>
     </td>
     <td width="50%" align="center">
       <img src="images/ai_en.png" alt="AI assistant" />
@@ -271,8 +272,8 @@ MacRPA
 | Storage | Local JSON (`~/Library/Application Support/MacRPA/`) | Flows, settings, run history, vector store, custom nodes |
 | Secrets | macOS Keychain (hand-written SecItem FFI) | API keys never stored in plaintext |
 | Browser automation | Chrome / Edge via **CDP**; Safari via `safaridriver` | 19 browser nodes share one session |
-| OCR | System Vision framework | Offline — images are never uploaded |
-| AI APIs | OpenAI-compatible endpoints | Four configurable tiers (chat / image / video / embedding) |
+| OCR | System Vision framework + optional captcha model | Offline by default; captcha images are sent to that endpoint only when a captcha model is configured |
+| AI APIs | OpenAI-compatible endpoints | Five configurable tiers (chat / image / video / embedding / captcha OCR) |
 | Updates | `tauri-plugin-updater` + **minisign signature verification** | In-place replace after verification; Gatekeeper is not re-triggered |
 | i18n | Hand-rolled lightweight i18n | Chinese / English |
 
@@ -280,7 +281,7 @@ MacRPA
 
 | Crate | Responsibility |
 | --- | --- |
-| `macrpa-core` | Flow model, execution engine (condition / loop / parallel / sub-flow / agent), hand-written expression engine, scheduling, AI chat / image / video / embedding, browser (CDP + WebDriver), MCP client, templates, Baidu Translate |
+| `macrpa-core` | Flow model, execution engine (condition / loop / parallel / sub-flow / agent), hand-written expression engine, scheduling, AI chat / image / video / embedding / captcha OCR, browser (CDP + WebDriver), MCP client, templates, Baidu Translate |
 | `macrpa-platform` | Accessibility (AX), screenshots (CoreGraphics / CGWindowList), CGEvent input synthesis, TCC permission checks & repair, AppKit bridges, Keychain FFI |
 | `macrpa-ax` | Element-tree snapshots, stable selectors (scored locating + self-healing) |
 | `macrpa-office` | Excel / Word / PDF read & write |
@@ -424,7 +425,7 @@ import / export and snapshot restore support.
 | Document | Contents |
 | --- | --- |
 | [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
-| [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
+| [功能总览.md](功能总览.md) | Feature map + the full 115-node catalog + test route (most complete; in Chinese) |
 | [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
 | [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
 

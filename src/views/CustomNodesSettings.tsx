@@ -16,6 +16,7 @@ import { reloadCustomNodes } from "../lib/customNodes";
 import { useI18n } from "../lib/i18n";
 import type { CustomNodesView } from "../lib/types";
 import Icon from "../components/Icon";
+import { askConfirm } from "../components/Confirm";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -145,6 +146,51 @@ export default function CustomNodesSettings() {
     }
   };
 
+  /**
+   * 删掉一条自定义节点。
+   *
+   * 清单就是真相，所以删除也走"改 JSON → 同一条保存校验路径"：
+   * 从当前草稿里过滤掉这个 id，再交给 Rust 复核。JSON 已经写坏时不动手，
+   * 免得把用户没保存修好的内容一起冲掉。
+   */
+  const removeNode = async (n: { id: string; label: string }) => {
+    const ok = await askConfirm(
+      t("确定删除自定义节点「{name}」？保存后左侧节点面板里也会消失。", { name: n.label }),
+      { ok: t("删除") }
+    );
+    if (!ok) return;
+    setBusy(`del:${n.id}`);
+    setErr(null);
+    setNote(null);
+    setTested(null);
+    try {
+      const cur = JSON.parse(draft || "[]") as
+        | { id?: string }[]
+        | { nodes?: { id?: string }[] };
+      const nextRaw = Array.isArray(cur)
+        ? JSON.stringify(
+            cur.filter((x) => x?.id !== n.id),
+            null,
+            2
+          )
+        : JSON.stringify(
+            {
+              ...cur,
+              nodes: (cur.nodes ?? []).filter((x) => x?.id !== n.id),
+            },
+            null,
+            2
+          );
+      apply(await api.customNodesSave(nextRaw));
+      await reloadCustomNodes();
+      setNote(t("已删除，节点面板里已更新"));
+    } catch (e) {
+      setErr(errText(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
   return (
     <Card className="gap-0 border-border py-0 shadow-none">
       <CardHeader className="flex flex-row items-center gap-2.5 px-4 py-3">
@@ -268,6 +314,17 @@ export default function CustomNodesSettings() {
               >
                 <Icon name="play" size={12} />
                 {busy === `test:${n.id}` ? t("试跑中…") : t("试跑")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                className="text-[var(--danger)] hover:border-[var(--danger)] hover:text-[var(--danger)]"
+                onClick={() => removeNode(n)}
+                disabled={busy !== null}
+                title={t("从清单里删掉这个节点，保存后节点面板同步消失")}
+              >
+                <Icon name="trash" size={12} />
+                {busy === `del:${n.id}` ? t("删除中…") : t("删除")}
               </Button>
             </div>
           ))}

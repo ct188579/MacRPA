@@ -119,6 +119,12 @@ const EN_UI: Record<string, string> = {
   "工作目录": "Working directory",
   "删": "Del",
   "删除": "Delete",
+  "删除中…": "Deleting…",
+  "已删除，节点面板里已更新": "Deleted — the node panel is updated",
+  "从清单里删掉这个节点，保存后节点面板同步消失":
+    "Remove this node from the list; the node panel updates after saving",
+  "确定删除自定义节点「{name}」？保存后左侧节点面板里也会消失。":
+    "Delete the custom node “{name}”? It will disappear from the node panel once saved.",
   "右键：重命名 / 拷贝 / 删除": "Right-click: rename / copy / delete",
   "右键：新建 / 粘贴 / 换目录": "Right-click: new / paste / change directory",
   "右键：新建 / 重命名 / 拷贝粘贴 / 删除":
@@ -223,8 +229,15 @@ const EN_UI: Record<string, string> = {
   "来自环境变量": "From environment",
   "已配置": "Configured",
   "未配置": "Not configured",
-  "只给「AI 节点」用。任何 OpenAI 兼容端点都行（OpenAI、DeepSeek、通义、Kimi、Ollama…），改端点即可切换。":
-    "Used only by AI nodes. Any OpenAI-compatible endpoint works (OpenAI, DeepSeek, Qwen, Kimi, Ollama…).",
+  "只给「AI 节点」和「验证码识别」用。任何 OpenAI 兼容端点都行（OpenAI、DeepSeek、通义、Kimi、Ollama…），改端点即可切换。":
+    "Used by AI nodes and captcha recognition. Any OpenAI-compatible endpoint works (OpenAI, DeepSeek, Qwen, Kimi, Ollama…).",
+  "验证码模型": "Captcha model",
+  "必须填支持图片输入的模型；留空 = 不调用模型，用 macOS 自带 OCR":
+    "Must be a vision-capable model; leave blank to use macOS built-in OCR",
+  "各档默认共用对话 Key；要用不同账号才需要单独配":
+    "All tabs share the chat key by default; configure one only for a different account",
+  "视频接口路径各家不同，直接填完整地址（OpenAI 兼容 …/videos；百炼 …/video-synthesis）。程序先按异步提交，部署只支持同步时会自动回退。留空会沿用对话端点，通常不能用于视频":
+    "Video endpoints differ by vendor — enter the full URL (OpenAI-compatible …/videos; Alibaba Cloud Bailian …/video-synthesis). Requests start in async mode and fall back automatically when the deployment only supports synchronous calls. If left blank it falls back to the chat endpoint, which usually doesn't work for video",
   "Key 只存本机": "The key stays on this Mac ",
   "（权限 0600），不会写进流程文件——流程被分享出去时不会带上它。":
     " (mode 0600) and is never written into flow files — sharing a flow never leaks it.",
@@ -333,6 +346,13 @@ const EN_UI: Record<string, string> = {
   "修复中…": "Fixing…",
   "重新修复": "Fix again",
   "AI 修复": "AI fix",
+  "坐标点击": "Click at",
+  "拾取": "Pick",
+  "{n} 秒": "{n}s",
+  "拾取光标位置：点一下，3 秒内把光标移到目标位置":
+    "Pick cursor position: click, then move the pointer to the target within 3 seconds",
+  "把光标移到目标位置，{n} 秒后自动填入…":
+    "Move the pointer to the target; filling in {n}s…",
   "诊断：": "Diagnosis: ",
   "修复方案：": "Proposed fix: ",
   "（无说明）": "(no description)",

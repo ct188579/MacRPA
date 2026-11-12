@@ -10,6 +10,7 @@
 pub mod agent;
 pub mod agent_ui;
 pub mod ai;
+pub mod android;
 pub mod ai_heal;
 pub mod assistant;
 pub mod baidu;

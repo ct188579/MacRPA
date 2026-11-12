@@ -39,6 +39,10 @@ pub struct AiSettings {
     pub video: ModelEndpoint,
     #[serde(default)]
     pub embed: ModelEndpoint,
+    /// 验证码 OCR 模型。必须支持图片输入；留空不算"沿用对话"，
+    /// 而是回落到 macOS 自带 OCR（对话档通常是纯文本模型）。
+    #[serde(default)]
+    pub ocr: ModelEndpoint,
     /// 出网请求是否跟随 macOS 系统代理。
     ///
     /// 三态而不是 `bool`：`None` = 从没设置过（按默认"跟随"处理），
@@ -199,10 +203,11 @@ pub struct AiSettingsView {
     pub key_hint: String,
     /// Key 是从环境变量读到的（用户没在界面里填过）
     pub from_env: bool,
-    /// 生图 / 视频 / 向量模型的独立端点（不含完整 Key）
+    /// 生图 / 视频 / 向量 / 验证码模型的独立端点（不含完整 Key）
     pub image: EndpointView,
     pub video: EndpointView,
     pub embed: EndpointView,
+    pub ocr: EndpointView,
     /// 小助手可切换的额外模型（不含明文 Key）
     pub assistant_models: Vec<ModelPresetView>,
     pub defaults: AiDefaults,
@@ -352,6 +357,7 @@ pub const AI_KEY_ID: &str = "ai.api_key";
 pub const AI_IMAGE_KEY_ID: &str = "ai.image_key";
 pub const AI_VIDEO_KEY_ID: &str = "ai.video_key";
 pub const AI_EMBED_KEY_ID: &str = "ai.embed_key";
+pub const AI_OCR_KEY_ID: &str = "ai.ocr_key";
 pub const BARK_KEY_ID: &str = "bark.key";
 pub const BAIDU_SECRET_ID: &str = "baidu.secret";
 pub const BAIDU_API_KEY_ID: &str = "baidu.api_key";
@@ -526,6 +532,17 @@ pub fn image_config(data_dir: &Path) -> AiConfig {
 
 pub fn video_config(data_dir: &Path) -> AiConfig {
     merge(&load(data_dir), &load(data_dir).video, AI_VIDEO_KEY_ID)
+}
+
+/// 验证码 OCR 模型。
+///
+/// 返回 `None` 表示这一档一个字都没填——引擎回落到 macOS 自带 OCR。
+/// 不能像 image/video 那样无条件 `merge`：对话档往往是纯文本模型，
+/// 把 `deepseek-chat` 拿去读图片只会得到 400，还不如用本机 Vision。
+pub fn ocr_config(data_dir: &Path) -> Option<AiConfig> {
+    let s = load(data_dir);
+    let own = s.ocr.base_url.is_some() || s.ocr.model.is_some() || s.ocr.api_key.is_some();
+    own.then(|| merge(&s, &s.ocr, AI_OCR_KEY_ID))
 }
 
 pub fn embed_config(data_dir: &Path) -> AiConfig {
@@ -801,7 +818,8 @@ fn mask_url(url: &str) -> String {
     }
 }
 
-pub fn view(data_dir: &Path) -> AiSettingsView {    let s = load(data_dir);
+pub fn view(data_dir: &Path) -> AiSettingsView {
+    let s = load(data_dir);
     let cfg = ai_config(data_dir);
 
     let stored_key = s
@@ -838,6 +856,9 @@ pub fn view(data_dir: &Path) -> AiSettingsView {    let s = load(data_dir);
         image: endpoint_view(&s.image, &image_config(data_dir)),
         video: endpoint_view(&s.video, &video_config(data_dir)),
         embed: endpoint_view(&s.embed, &embed_config(data_dir)),
+        // OCR 没配时用对话配置当 placeholder（界面显示"会沿用"），
+        // 但运行时 `ocr_config` 返回 None，引擎走本机 OCR，不会拿对话模型去读图。
+        ocr: endpoint_view(&s.ocr, &ocr_config(data_dir).unwrap_or_else(|| cfg.clone())),
         assistant_models: s
             .assistant_models
             .iter()

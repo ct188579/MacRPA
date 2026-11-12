@@ -159,6 +159,8 @@ impl Recorder {
         self.steps.push(RecordedStep {
             node: NodeKind::Click {
                 target,
+                // 录制走元素定位；坐标模式留给手动配置
+                point: None,
                 button,
                 count: count.max(1),
             },

@@ -1,4 +1,4 @@
-<!-- 手动维护：与 docs-content/（教程正文、节点参数表、插件数据）保持同步。节点数 122，插件数 22。 -->
+<!-- 手动维护：与 docs-content/（教程正文、节点参数表、插件数据）保持同步。节点数 124，插件数 22。 -->
 # MacRPA 工作流手册
 
 > 这是 MacRPA 内置 AI 小助手使用的知识库（skill），内容取自 `docs-content/`
@@ -229,6 +229,28 @@ JSON 写法：
 
 ```json
 {"id":"n1","label":"断言","type":"assert","target":{"description":"","app":null,"selector":{"candidates":[],"min_score":0.75,"min_margin":0.15}},"state":"exists"}
+```
+
+### Android 手机操作（`android`）
+
+通过本机 Android SDK Platform-Tools 的 `adb` 控制已连接设备。先安装 Platform-Tools 并确保 `adb` 在 Mac 的 PATH 中；手机开启开发者选项和 USB 调试，连接后在手机上确认 USB 调试授权。运行 `adb devices` 取得设备序列号，将它填入 `device`。无线调试也可用配对后的 ADB serial。
+
+一个 `android` 节点通过 `action` 选择操作：
+
+- `launch`：启动 `package` 指定的应用包名，如 `com.example.app`；
+- `tap`：若 `by` 是 `text`、`resource_id` 或 `content_desc`，按 `selector` 从 UIAutomator 控件树定位并点击控件中心；选择 `coordinate` 时点击屏幕坐标 `x`、`y`；
+- `type`：将 `text` 输入当前获得焦点的控件。ADB `input text` 主要适合 ASCII；中文、表情和部分特殊字符可能无法输入；
+- `swipe`：从 `x`、`y` 滑到 `x2`、`y2`，时长由 `duration_ms` 指定；
+- `key`：发送 `keycode`，支持 HOME、BACK、ENTER、TAB、DEL、方向键等常用按键；
+- `read_text`：读取当前界面或匹配控件的文本，写入可选变量 `into`；
+- `screenshot`：截取设备屏幕并保存到 `path`。
+
+`device`、`package`、`selector`、`text`、`keycode`、`path` 和 `into` 支持变量替换。按控件定位的 `tap` / `read_text` 会每 400ms 重新抓一次控件树，直到 `timeout_ms`（默认 10000）超时；填 0 表示只找一次。定位文本要求与 UIAutomator 返回内容完全匹配；某些游戏、自绘界面或安全页面不暴露控件树，此时改用坐标点击。每台设备必须先通过 USB 调试授权，`unauthorized` 状态下节点会失败。
+
+JSON 示例：
+
+```json
+{"id":"n1","label":"点击 Android 按钮","type":"android","action":"tap","device":"R58M123456A","by":"text","selector":"继续","x":0,"y":0,"x2":0,"y2":0,"duration_ms":400}
 ```
 
 ### 分类：数据处理
@@ -1055,8 +1077,8 @@ JSON 写法：
 > 基础节点，节点面板里不显示，但可以直接写进流程 JSON
 
 参数：
-- `api`（下拉，默认 "hash"）：11 个接口：10 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）；可选值 `hash` / `captcha` / `qrcode` / `password` / `mock` / `picsum` / `ping` / `mgc` / `bing` / `bazhan` / `video_parse`
-- `params`（多行列表，默认 []）：按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；bazhan→url；video_parse→url。支持 $变量
+- `api`（下拉，默认 "hash"）：10 个接口：9 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）；可选值 `hash` / `captcha` / `qrcode` / `password` / `mock` / `picsum` / `ping` / `mgc` / `bing` / `video_parse`
+- `params`（多行列表，默认 []）：按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；video_parse→url。支持 $变量
 - `save_to`（文本，默认 null）：二维码 / Picsum 这类图片接口必须填；JSON 接口留空
 - `token`（文本，默认 null）：到 alapi.cn 控制台获取；会明文写进流程文件，分享前清空
 - `into`（文本，默认 "api_resp"）：JSON 响应原文 / 图片落盘路径 / 译文
@@ -1206,21 +1228,6 @@ JSON 写法：
 {"id":"n1","label":"必应每日壁纸","type":"free_api","api":"bing","params":[],"into":"api_resp","save_to":null,"token":null,"url_into":null,"timeout_secs":30}
 ```
 
-### 扒站爬虫（`free_api`）
-
-> 面板预设，JSON 里写 `type: "free_api"` 并固定 `api="bazhan"`
-
-参数：
-- `params`（多行列表，默认 []）：url(要扒取的网站)；返回 downloadurl 打包下载地址。请遵守目标站 robots 协议
-- `into`（文本，默认 "api_resp"）：JSON 响应原文
-- `timeout_secs`（数字，默认 30）：超时秒数，超时按节点失败处理。
-
-JSON 写法：
-
-```json
-{"id":"n1","label":"扒站爬虫","type":"free_api","api":"bazhan","params":[],"into":"api_resp","save_to":null,"token":null,"url_into":null,"timeout_secs":30}
-```
-
 ### 短视频聚合解析（需会员）（`free_api`）
 
 > 面板预设，JSON 里写 `type: "free_api"` 并固定 `api="video_parse"`
@@ -1323,12 +1330,13 @@ JSON 写法：
 - `model`（文本，默认 null）：便宜模型跑分类，强模型跑抽取
 - `temperature`（数字，默认 null）：随机度：0 稳定，1 发散。
 - `max_tokens`（数字，默认 null）：回复长度上限（token）。
+- `extra`（键值对，默认 null）：自定义参数，界面上按「参数名 = 值」逐行添加，落到流程文件里是一个 JSON 对象字符串，深合并进请求体（top_p / seed / thinking 等厂商可选字段都靠它透传）。数字、true/false 自动按类型写入；嵌套结构切「原始 JSON」。值支持 $变量
 - `into`（文本，默认 "ai_result"）：结果存进的变量名，下游用 $名字 引用。
 
 JSON 写法：
 
 ```json
-{"id":"n1","label":"AI 对话","type":"ai","system":null,"prompt":"","input":null,"json":false,"model":null,"temperature":null,"max_tokens":null,"into":"ai_result"}
+{"id":"n1","label":"AI 对话","type":"ai","system":null,"prompt":"","input":null,"json":false,"model":null,"temperature":null,"max_tokens":null,"into":"ai_result","extra":null}
 ```
 
 ### AI 生图（`ai_image`）
@@ -1339,30 +1347,34 @@ JSON 写法：
 - `prompt`（多行文本，默认 ""）：支持 $变量，比如把表格里的商品名拼进描述
 - `model`（文本，默认 null）：留空时优先用设置页「生图模型」档配置的模型；再留空则走内置默认 dall-e-3
 - `size`（文本，默认 null）：生成尺寸。
+- `extra`（键值对，默认 null）：自定义参数，按「参数名 = 值」逐行添加，流程文件里是 JSON 对象字符串，深合并进请求体（seed / quality / style 等）。值支持 $变量
 - `into`（文本，默认 "ai_pic.png"）：目录不存在会自动创建；路径存进变量供下游节点使用
 
 JSON 写法：
 
 ```json
-{"id":"n1","label":"AI 生图","type":"ai_image","prompt":"","model":null,"size":null,"into":"ai_pic.png"}
+{"id":"n1","label":"AI 生图","type":"ai_image","prompt":"","model":null,"size":null,"into":"ai_pic.png","extra":null}
 ```
 
 ### AI 文生视频（`ai_video`）
 
 > 写操作，会改动本机数据
 
+> 端点先按异步提交；如果部署只支持同步（部分标准版），会自动回退为同步等待，无需手动配置请求头。
+
 参数：
 - `prompt`（多行文本，默认 ""）：支持 $变量；描述越具体（主体/动作/镜头）效果越稳
-- `model`（文本，默认 null）：留空时优先用设置页「视频模型」档配置的模型；环境变量 MACRPA_AI_VIDEO_MODEL 可再全局覆盖
+- `model`（文本，默认 null）：留空时优先用设置页「视频模型」档配置的模型；环境变量 MACRPA_AI_VIDEO_MODEL 可再全局覆盖。阿里云百炼 / DashScope 原生端点必须填该部署的模型名（如 `wan2.2-t2v-plus`）
 - `duration`（数字，默认 null）：生成时长（秒）。
-- `size`（文本，默认 null）：生成尺寸。
+- `size`（下拉，默认 null）：分辨率。像素尺寸 `1280x720` / `720x1280` / `1920x1080` / `1080x1920` / `1024x1024`，或清晰度 `480p` / `720p` / `1080p`——有的端点只收前者，有的只收后者，按端点文档选；留空用端点默认，被拒时先留空
 - `poll_secs`（数字，默认 600）：视频普遍 1–5 分钟，默认 600；超时后任务还在端点侧跑着，重跑节点多数能接上
+- `extra`（键值对，默认 null）：自定义参数，按「参数名 = 值」逐行添加，流程文件里是 JSON 对象字符串，深合并进请求体；百炼的可选参数放 `parameters`（值填 `{"prompt_extend":false}`），值支持 $变量
 - `into`（文本，默认 "ai_clip.mp4"）：目录不存在会自动创建；路径存进变量供下游节点使用
 
 JSON 写法：
 
 ```json
-{"id":"n1","label":"AI 文生视频","type":"ai_video","prompt":"","model":null,"duration":null,"size":null,"poll_secs":600,"into":"ai_clip.mp4"}
+{"id":"n1","label":"AI 文生视频","type":"ai_video","prompt":"","model":null,"duration":null,"size":null,"poll_secs":600,"into":"ai_clip.mp4","extra":null}
 ```
 
 ### AI 批量处理表格（`ai_batch`）
@@ -1506,7 +1518,7 @@ JSON 写法：
 - `prompt`（多行文本，默认 ""）：用自然语言描述；返回 {found, x, y, text}，坐标为屏幕点（已按 Retina 折算）
 - `image`（文本，默认 null）：支持 $变量；填了就分析这张图，不再截屏
 - `click`（开关，默认 false）：省一个点击节点；算写操作，演练模式下不点
-- `into`（文本，默认 "vision"）：found / x / y / text，如 $vision.x
+- `into`（文本，默认 "vision"）：found / x / y / text，x/y 是屏幕点（和点击日志一致），如 $vision.x
 - `model`（文本，默认 null）：如 gpt-4o-mini / qwen-vl-max；不支持图片的模型会直接报错
 - `timeout_secs`（数字，默认 60）：多模态比纯文本慢，默认 60
 
@@ -1586,11 +1598,12 @@ JSON 写法：
 参数：
 - `selector`（文本，默认 ""）：浏览器选择器：CSS / text= / role= / xpath= / >>>。
 - `text`（多行文本，默认 ""）：文本内容，支持 $变量。
+- `captcha`（文本，默认 null）：验证码元素选择器。填了就忽略 `text`：先截取这个元素，用「设置 → AI → 验证码模型」识别，再把结果自动填进 `selector`。没配验证码模型时回落到 macOS 自带 OCR。
 
 JSON 写法：
 
 ```json
-{"id":"n1","label":"网页输入","type":"browser_type","selector":"","text":""}
+{"id":"n1","label":"网页输入","type":"browser_type","selector":"","text":"","captcha":null}
 ```
 
 ### 网页按键（`browser_key`）
@@ -1912,11 +1925,12 @@ JSON 写法：
 - `tool`（工具，默认 ""）：已填好时只显示结果；手动加的「插件调用」节点才需要在这里挑一个
 - `args`（多行文本，默认 "{}"）：支持 $变量；留空等于 {}。变量值里的引号不会破坏 JSON
 - `into`（文本，默认 "result"）：结果是 JSON 时可用 $变量.字段 取值
+- `save_to`（文本，默认 null）：把工具返回的文本写到这个文件；文档转换类工具（markitdown 的 convert_to_markdown）用它落盘，不填就只进变量
 
 JSON 写法：
 
 ```json
-{"id":"n1","label":"插件调用","type":"mcp_call","server":"","tool":"","args":"{}","into":"result"}
+{"id":"n1","label":"插件调用","type":"mcp_call","server":"","tool":"","args":"{}","into":"result","save_to":null}
 ```
 
 ### 自定义节点（`custom`）
@@ -4140,9 +4154,9 @@ user@host 或 IP
 
 免费 API
 
-11 个内置接口
+10 个内置接口
 
-一个节点内置 11 个常用接口的预设：字符串加密、验证码、二维码、随机密码、Mock 数据、随机图片、连通检测、敏感词检测、必应壁纸、扒站爬虫，以及短视频聚合解析（需 ALAPI 会员）。选接口、填参数、拿结果。翻译另用「百度翻译」节点。
+一个节点内置 10 个常用接口的预设：字符串加密、验证码、二维码、随机密码、Mock 数据、随机图片、连通检测、敏感词检测、必应壁纸，以及短视频聚合解析（需 ALAPI 会员）。选接口、填参数、拿结果。翻译另用「百度翻译」节点。
 
 拖节点时已选好，参数按接口提示填
 

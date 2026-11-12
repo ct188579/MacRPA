@@ -7,6 +7,14 @@ use macrpa_core::ports::{AppInfo, AxEngine, InstalledApp, PermissionStatus};
 
 use crate::state::AppState;
 
+#[tauri::command]
+pub async fn android_devices() -> Result<Vec<macrpa_core::android::AndroidDevice>, String> {
+    tauri::async_runtime::spawn_blocking(macrpa_core::android::list_devices)
+        .await
+        .map_err(|e| format!("读取 Android 设备失败：{e}"))?
+        .map_err(|e| e.to_string())
+}
+
 #[derive(Debug, Serialize)]
 pub struct AppMeta {
     pub version: String,

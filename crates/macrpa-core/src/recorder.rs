@@ -56,6 +56,7 @@ pub fn build_flow(actions: &[Json], start_url: &str) -> CoreResult<(Flow, String
                 NodeKind::BrowserType {
                     selector: sel.to_string(),
                     text: text.to_string(),
+                    captcha: None,
                 },
                 format!("输入到 {}", hint(sel, "")),
             )),

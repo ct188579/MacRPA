@@ -504,7 +504,7 @@ function describeCandidate(c: PickResult["candidates"][number]): string {
   if (c.identifier) parts.push(`#${c.identifier}`);
   if (c.role) parts.push(c.role);
   if (c.title) parts.push(`"${c.title}"`);
-  if (c.path.length) parts.push(t("path({n} 段)", { n: c.path.length }));
+  if (c.path?.length) parts.push(t("path({n} 段)", { n: c.path.length }));
   if (c.geometry)
     parts.push(`geo(${c.geometry.x.toFixed(2)}, ${c.geometry.y.toFixed(2)})`);
   return parts.join("  ") || "—";

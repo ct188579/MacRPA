@@ -6,6 +6,13 @@ export interface PermissionStatus {
   automation: boolean;
 }
 
+export interface AndroidDevice {
+  serial: string;
+  state: string;
+  model: string | null;
+  product: string | null;
+}
+
 export interface AppInfo {
   pid: number;
   name: string;
@@ -63,7 +70,8 @@ export interface SelectorCandidate {
   title: string | null;
   description: string | null;
   identifier: string | null;
-  path: PathSegment[];
+  /** 后端对空路径做 `skip_serializing_if`，所以可能整个字段缺省 */
+  path?: PathSegment[];
   geometry: { x: number; y: number; width: number; height: number } | null;
   weight: number;
 }
@@ -124,6 +132,8 @@ export interface AiSettingsView {
   image: EndpointView;
   video: EndpointView;
   embed: EndpointView;
+  /** 验证码 OCR 模型（必须支持图片输入；留空 = 用 macOS 自带 OCR） */
+  ocr: EndpointView;
   /** 小助手可切换的额外模型（不含明文 Key） */
   assistant_models: AssistantModelView[];
   /** AI 语义自愈开关 */

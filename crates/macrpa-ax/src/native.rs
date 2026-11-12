@@ -1037,27 +1037,47 @@ impl AxEngine for NativeAxEngine {
         if !self.permission().accessibility {
             return Err(CoreError::PermissionDenied);
         }
-        unsafe {
-            let sys = RawElement::new(AXUIElementCreateSystemWide())
-                .ok_or_else(|| CoreError::Other("无法创建 system-wide 元素".into()))?;
-            AXUIElementSetMessagingTimeout(sys.0, 2.0);
+        // 目标 App 的 AX 服务可能是**懒启动**的（浏览器 / Electron 尤其明显）：
+        // 第一次查询在 2 秒内答不上来就回 `kAXErrorCannotComplete`（-25204），
+        // 而紧接着的第二次往往就能通。所以这里重试一次，并把超时放宽到 4 秒。
+        let mut last_err = kAXErrorSuccess;
+        for (attempt, timeout) in [2.0_f32, 4.0].into_iter().enumerate() {
+            unsafe {
+                let sys = RawElement::new(AXUIElementCreateSystemWide())
+                    .ok_or_else(|| CoreError::Other("无法创建 system-wide 元素".into()))?;
+                AXUIElementSetMessagingTimeout(sys.0, timeout);
 
-            let mut out: AXUIElementRef = std::ptr::null();
-            let err = AXUIElementCopyElementAtPosition(
-                sys.0,
-                point.x as f32,
-                point.y as f32,
-                &mut out,
-            );
-            if err != kAXErrorSuccess {
-                return Err(CoreError::AxFailure(ax_error_desc(err).into(), err));
+                let mut out: AXUIElementRef = std::ptr::null();
+                let err = AXUIElementCopyElementAtPosition(
+                    sys.0,
+                    point.x as f32,
+                    point.y as f32,
+                    &mut out,
+                );
+                if err == kAXErrorSuccess {
+                    let el = RawElement::new(out)
+                        .ok_or_else(|| CoreError::ElementNotFound("该位置没有可访问元素".into()))?;
+
+                    // el 的所有权移入注册表
+                    return Ok(self.snapshot_single(el.0));
+                }
+                if !out.is_null() {
+                    CFRelease(out as CFTypeRef);
+                }
+                last_err = err;
+                // 只有"目标没答上来"值得重试；其余错误（无权限、元素失效）重试也没用
+                if err != kAXErrorCannotComplete {
+                    break;
+                }
+                if attempt == 0 {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                }
             }
-            let el = RawElement::new(out)
-                .ok_or_else(|| CoreError::ElementNotFound("该位置没有可访问元素".into()))?;
-
-            // el 的所有权移入注册表
-            Ok(self.snapshot_single(el.0))
         }
+        Err(CoreError::AxFailure(
+            ax_error_desc(last_err).into(),
+            last_err,
+        ))
     }
 
     fn focused(&self) -> CoreResult<ElementSnapshot> {

@@ -3418,8 +3418,8 @@
           },
           "kind": "select",
           "hint": {
-            "zh": "11 个接口：10 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）",
-            "en": "11 个接口：10 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）"
+            "zh": "10 个接口：9 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）",
+            "en": "10 APIs: 9 need no auth; the short-video API requires an ALAPI token (and a paid membership)"
           },
           "placeholder": null,
           "options": [
@@ -3487,13 +3487,6 @@
               }
             },
             {
-              "value": "bazhan",
-              "label": {
-                "zh": "扒站爬虫",
-                "en": "Site mirror crawler"
-              }
-            },
-            {
               "value": "video_parse",
               "label": {
                 "zh": "短视频聚合解析（需会员）",
@@ -3512,8 +3505,8 @@
           },
           "kind": "lines",
           "hint": {
-            "zh": "按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；bazhan→url；video_parse→url。支持 $变量",
-            "en": "按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；bazhan→url；video_parse→url。支持 $变量"
+            "zh": "按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；video_parse→url。支持 $变量",
+            "en": "Fill per API: hash→type/text; qrcode→text (frame/e/size prefilled); picsum→width/height; ping→url; mgc→msg; video_parse→url. Supports $variables"
           },
           "placeholder": {
             "zh": "text=你好\nsize=300",
@@ -4293,82 +4286,6 @@
           "hint": {
             "zh": "无需参数；返回 data 为图片地址（下载图片用 HTTP 节点 + 保存到）",
             "en": "No params; returns an image URL in data (download it with the HTTP node + “save to”)"
-          },
-          "placeholder": {
-            "zh": "text=你好\nsize=300",
-            "en": "text=你好\nsize=300"
-          },
-          "options": [],
-          "min": null,
-          "max": null
-        },
-        {
-          "key": "into",
-          "label": {
-            "zh": "结果存入变量",
-            "en": "store result in variable"
-          },
-          "kind": "text",
-          "hint": {
-            "zh": "JSON 响应原文",
-            "en": "raw JSON response"
-          },
-          "placeholder": null,
-          "options": [],
-          "min": null,
-          "max": null
-        },
-        {
-          "key": "timeout_secs",
-          "label": {
-            "zh": "超时（秒）",
-            "en": "Timeout (s)"
-          },
-          "kind": "number",
-          "hint": null,
-          "placeholder": null,
-          "options": [],
-          "min": 1,
-          "max": 3600
-        }
-      ]
-    },
-    {
-      "type": "free_api_bazhan",
-      "serializedType": "free_api",
-      "preset": true,
-      "fixed": {
-        "api": "bazhan"
-      },
-      "label": {
-        "zh": "扒站爬虫",
-        "en": "Site mirror crawler"
-      },
-      "category": "tool",
-      "hidden": false,
-      "unimplemented": false,
-      "destructive": false,
-      "notes": [],
-      "defaults": {
-        "api": "bazhan",
-        "params": [],
-        "into": "api_resp",
-        "save_to": null,
-        "token": null,
-        "url_into": null,
-        "timeout_secs": 30
-      },
-      "fields": [
-        {
-          "key": "params",
-          "label": {
-            "zh": "参数（每行 name=value）",
-            "en": "Arguments (name=value per line)"
-          },
-          "kind": "lines",
-          "hint": {
-            "zh": "url(要扒取的网站)；返回 downloadurl 打包下载地址。请遵守目标站 robots 协议",
-            "en": "url(site to mirror); returns downloadurl for the archive. Respect the target's robots policy"
           },
           "placeholder": {
             "zh": "text=你好\nsize=300",
@@ -7590,6 +7507,338 @@
       ]
     },
     {
+      "type": "android",
+      "serializedType": "android",
+      "preset": false,
+      "fixed": {},
+      "label": {
+        "zh": "Android 手机操作",
+        "en": "Android phone"
+      },
+      "category": "system",
+      "hidden": false,
+      "unimplemented": false,
+      "destructive": true,
+      "notes": [],
+      "defaults": {
+        "action": "tap",
+        "device": "",
+        "package": "",
+        "by": "text",
+        "selector": "",
+        "timeout_ms": 10000,
+        "text": "",
+        "x": 0,
+        "y": 0,
+        "x2": 0,
+        "y2": 0,
+        "duration_ms": 400,
+        "keycode": "BACK",
+        "path": "",
+        "into": ""
+      },
+      "fields": [
+        {
+          "key": "action",
+          "label": {
+            "zh": "操作",
+            "en": "Action"
+          },
+          "kind": "select",
+          "hint": null,
+          "placeholder": null,
+          "options": [
+            {
+              "value": "launch",
+              "label": {
+                "zh": "启动应用",
+                "en": "Launch app"
+              }
+            },
+            {
+              "value": "tap",
+              "label": {
+                "zh": "点击",
+                "en": "Click"
+              }
+            },
+            {
+              "value": "type",
+              "label": {
+                "zh": "输入文本",
+                "en": "Type text"
+              }
+            },
+            {
+              "value": "swipe",
+              "label": {
+                "zh": "滑动",
+                "en": "Swipe"
+              }
+            },
+            {
+              "value": "key",
+              "label": {
+                "zh": "按键",
+                "en": "Keystroke"
+              }
+            },
+            {
+              "value": "read_text",
+              "label": {
+                "zh": "读取文本",
+                "en": "Read text"
+              }
+            },
+            {
+              "value": "screenshot",
+              "label": {
+                "zh": "截图",
+                "en": "Screenshot"
+              }
+            }
+          ],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "device",
+          "label": {
+            "zh": "设备序列号",
+            "en": "Device serial"
+          },
+          "kind": "android_device",
+          "hint": {
+            "zh": "运行 adb devices 查看序列号。需打开 USB 调试并授权这台电脑。",
+            "en": "Run adb devices to see the serial. Enable USB debugging and authorize this computer."
+          },
+          "placeholder": {
+            "zh": "R58M123456A",
+            "en": "R58M123456A"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "package",
+          "label": {
+            "zh": "应用包名",
+            "en": "App package"
+          },
+          "kind": "text",
+          "hint": null,
+          "placeholder": {
+            "zh": "com.example.app",
+            "en": "com.example.app"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "by",
+          "label": {
+            "zh": "控件定位方式",
+            "en": "Locator"
+          },
+          "kind": "select",
+          "hint": null,
+          "placeholder": null,
+          "options": [
+            {
+              "value": "coordinate",
+              "label": {
+                "zh": "屏幕坐标",
+                "en": "Screen coordinates"
+              }
+            },
+            {
+              "value": "text",
+              "label": {
+                "zh": "文本",
+                "en": "Text"
+              }
+            },
+            {
+              "value": "resource_id",
+              "label": {
+                "zh": "资源 ID",
+                "en": "Resource ID"
+              }
+            },
+            {
+              "value": "content_desc",
+              "label": {
+                "zh": "无障碍描述",
+                "en": "Content description"
+              }
+            }
+          ],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "selector",
+          "label": {
+            "zh": "控件定位内容",
+            "en": "Locator value"
+          },
+          "kind": "text",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "timeout_ms",
+          "label": {
+            "zh": "等待控件超时（毫秒）",
+            "en": "Locator timeout (ms)"
+          },
+          "kind": "number",
+          "hint": {
+            "zh": "只影响按控件定位的「点击」和「读取文本」：控件还没出现就每 400ms 重试到超时。0 = 只找一次。",
+            "en": "Only affects Tap / Read text by locator: retries every 400 ms until the control appears. 0 = try once."
+          },
+          "placeholder": null,
+          "options": [],
+          "min": 0,
+          "max": null
+        },
+        {
+          "key": "text",
+          "label": {
+            "zh": "输入内容",
+            "en": "Text to type"
+          },
+          "kind": "textarea",
+          "hint": {
+            "zh": "使用 adb shell input text；中文、表情及部分特殊字符可能无法输入。",
+            "en": "Uses adb shell input text; Chinese, emoji and some special characters may not be typed."
+          },
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "x",
+          "label": {
+            "zh": "起点 X / 点击 X",
+            "en": "Start X / Tap X"
+          },
+          "kind": "number",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "y",
+          "label": {
+            "zh": "起点 Y / 点击 Y",
+            "en": "Start Y / Tap Y"
+          },
+          "kind": "number",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "x2",
+          "label": {
+            "zh": "终点 X",
+            "en": "End X"
+          },
+          "kind": "number",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "y2",
+          "label": {
+            "zh": "终点 Y",
+            "en": "End Y"
+          },
+          "kind": "number",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "duration_ms",
+          "label": {
+            "zh": "滑动时长（毫秒）",
+            "en": "Swipe duration (ms)"
+          },
+          "kind": "number",
+          "hint": null,
+          "placeholder": null,
+          "options": [],
+          "min": 1,
+          "max": null
+        },
+        {
+          "key": "keycode",
+          "label": {
+            "zh": "按键",
+            "en": "Keystroke"
+          },
+          "kind": "text",
+          "hint": null,
+          "placeholder": {
+            "zh": "BACK / HOME / ENTER",
+            "en": "BACK / HOME / ENTER"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "path",
+          "label": {
+            "zh": "截图保存路径",
+            "en": "Screenshot path"
+          },
+          "kind": "text",
+          "hint": null,
+          "placeholder": {
+            "zh": "~/Desktop/android-screen.png",
+            "en": "~/Desktop/android-screen.png"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "into",
+          "label": {
+            "zh": "读取结果存入变量",
+            "en": "Store read result in"
+          },
+          "kind": "text",
+          "hint": null,
+          "placeholder": {
+            "zh": "screen_text",
+            "en": "screen_text"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        }
+      ]
+    },
+    {
       "type": "ocr",
       "serializedType": "ocr",
       "preset": false,
@@ -8733,7 +8982,8 @@
       "notes": [],
       "defaults": {
         "selector": "",
-        "text": ""
+        "text": "",
+        "captcha": null
       },
       "fields": [
         {
@@ -8763,6 +9013,25 @@
           "placeholder": {
             "zh": "支持 $变量名",
             "en": "supports $variable names"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "captcha",
+          "label": {
+            "zh": "验证码元素（可选）",
+            "en": "Captcha element (optional)"
+          },
+          "kind": "text",
+          "hint": {
+            "zh": "填了就忽略上面的文本：先截取这个元素，用「设置 → AI → 验证码模型」识别，再把结果自动填进输入框（没配模型时用 macOS 自带 OCR）",
+            "en": "When set, the text above is ignored: the element is screenshotted, read by the Captcha model in Settings → AI, and the result is typed into the input (macOS OCR is used when no model is configured)"
+          },
+          "placeholder": {
+            "zh": ".sy-vercode canvas / img#captcha",
+            "en": ".sy-vercode canvas / img#captcha"
           },
           "options": [],
           "min": null,
@@ -10284,7 +10553,8 @@
         "model": null,
         "temperature": null,
         "max_tokens": null,
-        "into": "ai_result"
+        "into": "ai_result",
+        "extra": null
       },
       "fields": [
         {
@@ -10403,6 +10673,25 @@
           "max": null
         },
         {
+          "key": "extra",
+          "label": {
+            "zh": "自定义参数（可选）",
+            "en": "Custom parameters (optional)"
+          },
+          "kind": "json_object",
+          "hint": {
+            "zh": "一行一个参数，值支持 $变量；数字、true/false 会自动识别，复杂结构可切到「原始 JSON」",
+            "en": "One parameter per row; values support $vars. Numbers and true/false are detected automatically — switch to Raw JSON for nested structures"
+          },
+          "placeholder": {
+            "zh": "top_p",
+            "en": "top_p"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
           "key": "into",
           "label": {
             "zh": "结果存入变量",
@@ -10435,7 +10724,8 @@
         "prompt": "",
         "model": null,
         "size": null,
-        "into": "ai_pic.png"
+        "into": "ai_pic.png",
+        "extra": null
       },
       "fields": [
         {
@@ -10510,6 +10800,25 @@
           "options": [],
           "min": null,
           "max": null
+        },
+        {
+          "key": "extra",
+          "label": {
+            "zh": "自定义参数（可选）",
+            "en": "Custom parameters (optional)"
+          },
+          "kind": "json_object",
+          "hint": {
+            "zh": "一行一个参数，值支持 $变量；数字、true/false 会自动识别，复杂结构可切到「原始 JSON」",
+            "en": "One parameter per row; values support $vars. Numbers and true/false are detected automatically — switch to Raw JSON for nested structures"
+          },
+          "placeholder": {
+            "zh": "seed",
+            "en": "seed"
+          },
+          "options": [],
+          "min": null,
+          "max": null
         }
       ]
     },
@@ -10533,7 +10842,8 @@
         "duration": null,
         "size": null,
         "poll_secs": 600,
-        "into": "ai_clip.mp4"
+        "into": "ai_clip.mp4",
+        "extra": null
       },
       "fields": [
         {
@@ -10593,16 +10903,26 @@
         {
           "key": "size",
           "label": {
-            "zh": "尺寸",
-            "en": "Size"
+            "zh": "分辨率",
+            "en": "Resolution"
           },
-          "kind": "text",
-          "hint": null,
-          "placeholder": {
-            "zh": "1080x1080 / 720x1280（留空 = 端点默认）",
-            "en": "1080x1080 / 720x1280 (blank = endpoint default)"
+          "kind": "select",
+          "hint": {
+            "zh": "有的端点收像素尺寸（1280x720），有的只收清晰度（720p），按端点的文档选；被拒就先换回「留空」看默认出什么",
+            "en": "Some endpoints take pixel dimensions (1280x720), others only take a quality label (720p) — check the endpoint's docs; if it gets rejected, switch back to blank to see the default"
           },
-          "options": [],
+          "placeholder": null,
+          "options": [
+            { "value": "", "label": { "zh": "留空 = 端点默认", "en": "Blank = endpoint default" } },
+            { "value": "480p", "label": { "zh": "480p（按端点默认比例）", "en": "480p (endpoint's default ratio)" } },
+            { "value": "720p", "label": { "zh": "720p（按端点默认比例）", "en": "720p (endpoint's default ratio)" } },
+            { "value": "1080p", "label": { "zh": "1080p（按端点默认比例）", "en": "1080p (endpoint's default ratio)" } },
+            { "value": "1280x720", "label": { "zh": "1280×720（16:9 · 720p 横屏）", "en": "1280×720 (16:9 · 720p landscape)" } },
+            { "value": "720x1280", "label": { "zh": "720×1280（9:16 · 720p 竖屏）", "en": "720×1280 (9:16 · 720p portrait)" } },
+            { "value": "1920x1080", "label": { "zh": "1920×1080（16:9 · 1080p 横屏）", "en": "1920×1080 (16:9 · 1080p landscape)" } },
+            { "value": "1080x1920", "label": { "zh": "1080×1920（9:16 · 1080p 竖屏）", "en": "1080×1920 (9:16 · 1080p portrait)" } },
+            { "value": "1024x1024", "label": { "zh": "1024×1024（1:1 · 方形）", "en": "1024×1024 (1:1 · square)" } }
+          ],
           "min": null,
           "max": null
         },
@@ -10636,6 +10956,25 @@
           "placeholder": {
             "zh": "~/Movies/AI/1.mp4",
             "en": "~/Movies/AI/1.mp4"
+          },
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "extra",
+          "label": {
+            "zh": "自定义参数（可选）",
+            "en": "Custom parameters (optional)"
+          },
+          "kind": "json_object",
+          "hint": {
+            "zh": "一行一个参数，值支持 $变量；百炼的可选参数放 parameters（值填 {\"prompt_extend\": false}）。数字、true/false 会自动识别",
+            "en": "One parameter per row; values support $vars. For Bailian put options under parameters (value: {\"prompt_extend\": false}). Numbers and true/false are detected automatically"
+          },
+          "placeholder": {
+            "zh": "parameters",
+            "en": "parameters"
           },
           "options": [],
           "min": null,
@@ -11955,8 +12294,8 @@
           },
           "kind": "text",
           "hint": {
-            "zh": "found / x / y / text，如 $vision.x",
-            "en": "found / x / y / text, e.g. $vision.x"
+            "zh": "found / x / y / text，x 和 y 是屏幕点（和点击日志一致），如 $vision.x",
+            "en": "found / x / y / text, where x/y are screen points (same as the click log), e.g. $vision.x"
           },
           "placeholder": null,
           "options": [],
@@ -12018,7 +12357,8 @@
         "server": "",
         "tool": "",
         "args": "{}",
-        "into": "result"
+        "into": "result",
+        "save_to": null
       },
       "fields": [
         {
@@ -12068,6 +12408,25 @@
             "en": "When the result is JSON, read fields with $variable.field"
           },
           "placeholder": null,
+          "options": [],
+          "min": null,
+          "max": null
+        },
+        {
+          "key": "save_to",
+          "label": {
+            "zh": "结果保存到（可选）",
+            "en": "Save result to (optional)"
+          },
+          "kind": "text",
+          "hint": {
+            "zh": "把工具返回的文本写到这个文件（markitdown 这类转换工具用）；目录会自动创建",
+            "en": "Write the tool's text output to this file (for converters like markitdown); parent folders are created automatically"
+          },
+          "placeholder": {
+            "zh": "留空 = 只存进变量",
+            "en": "blank = variable only"
+          },
           "options": [],
           "min": null,
           "max": null

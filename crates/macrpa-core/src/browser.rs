@@ -672,6 +672,55 @@ if (el.isContentEditable) {{
             "Page.captureScreenshot",
             &json!({ "format": "png" }).to_string(),
         )?;
+        Self::save_png(&result, path)
+    }
+
+    /// 截单个元素（验证码图片 / canvas 等）为 PNG 写入文件，返回字节数。
+    ///
+    /// 先 `scrollIntoView` 再按元素盒模型算 clip：验证码经常长在视口外面，
+    /// 只截视口会得到一张没有验证码的图。`scale: 2` 是给 OCR 放大字号用的。
+    pub fn screenshot_element(&mut self, selector: &str, path: &str) -> CoreResult<usize> {
+        let sel = js_str(selector);
+        let js = page_js(&format!(
+            r#"const el = __pick({sel});
+if (!el) throw new Error("找不到元素: " + {sel});
+el.scrollIntoView({{block: "center", inline: "center", behavior: "instant"}});
+const r = el.getBoundingClientRect();
+if (r.width < 2 || r.height < 2) throw new Error("元素没有尺寸（可能被隐藏）: " + {sel});
+return JSON.stringify({{ x: r.left + window.scrollX, y: r.top + window.scrollY, width: r.width, height: r.height }});"#
+        ));
+        let raw = match self.eval(&js)? {
+            Value::Str(s) => s,
+            _ => return Err(CoreError::Other("读取元素位置失败：返回值不是字符串".into())),
+        };
+        let rect: Json = serde_json::from_str(&raw)
+            .map_err(|e| CoreError::Other(format!("读取元素位置失败：{e}")))?;
+        let num = |key: &str| {
+            rect.get(key)
+                .and_then(|v| v.as_f64())
+                .ok_or_else(|| CoreError::Other(format!("元素位置缺少 {key}")))
+        };
+
+        let result = self.call(
+            "Page.captureScreenshot",
+            &json!({
+                "format": "png",
+                "captureBeyondViewport": true,
+                "clip": {
+                    "x": num("x")?,
+                    "y": num("y")?,
+                    "width": num("width")?,
+                    "height": num("height")?,
+                    "scale": 2.0
+                }
+            })
+            .to_string(),
+        )?;
+        Self::save_png(&result, path)
+    }
+
+    /// 把 `Page.captureScreenshot` 返回的 base64 解成文件。
+    fn save_png(result: &Json, path: &str) -> CoreResult<usize> {
         let data = result
             .get("data")
             .and_then(|d| d.as_str())

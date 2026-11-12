@@ -10,6 +10,7 @@ import {
 import type {
   BreakpointSpec,
   AppInfo,
+  AndroidDevice,
   EmailAccountView,
   FlowNode,
   FlowSummary,
@@ -533,6 +534,18 @@ function Field({
         </label>
       );
 
+    case "android_device":
+      return (
+        <label className="field">
+          <span className="field-label">{spec.label}</span>
+          <AndroidDevicePicker
+            value={String(raw ?? "")}
+            onChange={(v) => onChange({ [spec.key]: v })}
+          />
+          {spec.hint && <span className="field-hint">{spec.hint}</span>}
+        </label>
+      );
+
     case "flow": {
       const current = String(raw ?? "");
       // 调用方已经把"当前流程自己"过滤掉了：调自己一定无限递归，
@@ -773,6 +786,18 @@ function Field({
         />
       );
 
+    case "json_object":
+      return (
+        <KeyValueField
+          label={spec.label}
+          hint={spec.hint}
+          placeholder={spec.placeholder}
+          value={raw}
+          flowVars={flowVars}
+          onChange={(v) => onChange({ [spec.key]: v })}
+        />
+      );
+
     default:
       // 带路径选择器的 text 字段：输入框 + 「浏览…」调系统对话框
       if (spec.picker) {
@@ -802,6 +827,23 @@ function Field({
 }
 
 /**
+ * 存储对话框的默认文件名。
+ *
+ * 依次尝试：当前值末段 → 节点声明的 pickerName → 占位符里的示例文件名。
+ * 最后一步很重要：不再回落到空串。空串会让 macOS 的「存储」面板预填
+ * `untitled`，存出来的文件没有后缀，图片在访达里就打不开了。
+ * 占位符里的示例（`~/Downloads/报告.pdf`）只取带扩展名的末段，
+ * 像「留空 = 临时文件」这种说明文字不会被误当成文件名。
+ */
+function saveDefaultName(value: string, pickerName?: string, placeholder?: string): string {
+  const base = value.split("/").pop() ?? "";
+  if (base && !base.includes("$")) return base;
+  if (pickerName) return pickerName;
+  const hint = (placeholder ?? "").split("/").pop() ?? "";
+  return /\.[a-z0-9]{1,8}$/i.test(hint) ? hint : "";
+}
+
+/**
  * 单个路径字段：$ 变量输入框 + 「浏览…」按钮。
  *
  * 三种模式共用一套外观，只有对话框和按钮文案不同：
@@ -809,8 +851,7 @@ function Field({
  * - `open` 打开对话框（挑一个已有的文件）
  * - `dir`  选目录
  *
- * 对话框的默认文件名取当前值末段；带 $ 变量的值没法推断（运行时才解析），
- * 就不预填，让用户在对话框里自己挑。
+ * 对话框的默认文件名见 [`saveDefaultName`]。
  */
 function PathField({
   spec,
@@ -833,11 +874,10 @@ function PathField({
     setErr(null);
     try {
       if (mode === "save") {
-        const base = value.split("/").pop() ?? "";
-        // 字段里已经是具体文件名就用它；含 $ 的是模板，不能当默认名
-        const defaultName =
-          base && !base.includes("$") ? base : (spec.pickerName ?? "");
-        const got = await api.pickSavePath(t("选择保存位置"), defaultName);
+        const got = await api.pickSavePath(
+          t("选择保存位置"),
+          saveDefaultName(value, spec.pickerName, spec.placeholder),
+        );
         if (got) onChange({ [spec.key]: got });
       } else {
         const got = await api.pickSharePaths(mode === "dir" ? "folder" : "files");
@@ -886,6 +926,232 @@ function PathField({
   );
 }
 
+// ---------------------------------------------------------------- 键值对参数
+//
+// AI 节点的「自定义参数」本质上是一个 JSON 对象字符串，但让用户手写 JSON
+// 门槛太高（漏逗号、引号中英文混用都是高频错误）。这里默认给一行一个
+// key / value 的编辑器，整个对象由组件序列化，用户只需要填参数名和值。
+// 需要嵌套结构（如百炼的 parameters）时，可以切到「原始 JSON」。
+
+type KvRow = { key: string; value: string };
+
+/** 字段值（JSON 对象字符串）→ 对象；空值 = 空对象，格式不对返回 null */
+function decodeJsonObject(raw: unknown): Record<string, unknown> | null {
+  if (raw === null || raw === undefined || raw === "") return {};
+  if (typeof raw === "object" && !Array.isArray(raw)) return raw as Record<string, unknown>;
+  if (typeof raw !== "string") return null;
+  try {
+    const v = JSON.parse(raw);
+    return v !== null && typeof v === "object" && !Array.isArray(v)
+      ? (v as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+function jsonObjectRows(obj: Record<string, unknown>): KvRow[] {
+  return Object.entries(obj).map(([key, value]) => ({ key, value: valueToText(value) }));
+}
+
+/**
+ * value 输入框的一行文本 → JSON 值。
+ *
+ * 数字 / true / false / null / 对象 / 数组按字面量写入，其余一律当字符串。
+ * 这样用户填 0.9 得到数字、填 true 得到布尔，不用额外选类型；想强制成
+ * 字符串就加引号（`"42"`）。`$变量` 不在字面量范围内，仍然按字符串透传。
+ */
+function valueFromText(text: string): unknown {
+  const s = text.trim();
+  if (s === "") return "";
+  if (/^(-?\d+(\.\d+)?([eE][+-]?\d+)?|true|false|null|\{|\[)/.test(s)) {
+    try {
+      return JSON.parse(s);
+    } catch {
+      // 没写完的 JSON（比如刚敲了半个对象）先当字符串存着，等用户补全
+    }
+  }
+  return text;
+}
+
+function valueToText(v: unknown): string {
+  return typeof v === "string" ? v : JSON.stringify(v) ?? "";
+}
+
+function rowsToObject(rows: KvRow[]): Record<string, unknown> {
+  const obj: Record<string, unknown> = {};
+  for (const r of rows) {
+    const k = r.key.trim();
+    if (k) obj[k] = valueFromText(r.value);
+  }
+  return obj;
+}
+
+function rowsToText(rows: KvRow[]): string {
+  const obj = rowsToObject(rows);
+  return Object.keys(obj).length ? JSON.stringify(obj) : "";
+}
+
+function KeyValueField({
+  label,
+  hint,
+  placeholder,
+  value,
+  flowVars,
+  onChange,
+}: {
+  label: string;
+  hint?: string;
+  placeholder?: string;
+  value: unknown;
+  flowVars: string[];
+  onChange: (v: string | null) => void;
+}) {
+  const decoded = decodeJsonObject(value);
+  const [rows, setRows] = useState<KvRow[]>(() => (decoded ? jsonObjectRows(decoded) : []));
+  /** 原始 JSON 模式：解析失败的旧值、或用户主动切换时进入 */
+  const [rawMode, setRawMode] = useState(decoded === null);
+  const [text, setText] = useState(typeof value === "string" ? value : "");
+  const [err, setErr] = useState<string | null>(null);
+
+  // 外部值变化（切节点 / 撤销 / 回滚）时重建本地行。
+  // 用 ref 读当前状态并先比较：本地编辑产生的回写值与 incoming 相同，
+  // 此时若盲目重建，「添加参数」后还没填名字的空行会立刻消失。
+  const rowsRef = useRef(rows);
+  rowsRef.current = rows;
+  const textRef = useRef(text);
+  textRef.current = text;
+  const rawModeRef = useRef(rawMode);
+  rawModeRef.current = rawMode;
+
+  useEffect(() => {
+    const incoming = String(value ?? "");
+    const mine = rawModeRef.current ? textRef.current : rowsToText(rowsRef.current);
+    if (incoming === mine) return;
+    const next = decodeJsonObject(value);
+    setRows(next ? jsonObjectRows(next) : []);
+    setRawMode(next === null);
+    setText(typeof value === "string" ? value : "");
+    setErr(null);
+  }, [value]);
+
+  const commitRows = (next: KvRow[]) => {
+    setRows(next);
+    onChange(rowsToText(next) || null);
+  };
+
+  const toRaw = () => {
+    const obj = rowsToObject(rows);
+    setText(Object.keys(obj).length ? JSON.stringify(obj, null, 2) : "");
+    setRawMode(true);
+    setErr(null);
+  };
+
+  const toKv = () => {
+    const obj = decodeJsonObject(text);
+    if (obj === null) {
+      setErr(t("JSON 格式有误，修好后再切回键值对"));
+      return;
+    }
+    const next = jsonObjectRows(obj);
+    setRows(next);
+    setRawMode(false);
+    setErr(null);
+    onChange(rowsToText(next) || null);
+  };
+
+  const rawInvalid = rawMode && text.trim() !== "" && decodeJsonObject(text) === null;
+
+  return (
+    <div className="field">
+      <div className="row" style={{ justifyContent: "space-between" }}>
+        <span className="field-label" style={{ margin: 0 }}>
+          {label}
+        </span>
+        <button
+          type="button"
+          className="faint tiny"
+          style={{ background: "none", border: 0, padding: 0, cursor: "pointer" }}
+          onClick={rawMode ? toKv : toRaw}
+        >
+          {rawMode ? t("键值对方式") : t("原始 JSON")}
+        </button>
+      </div>
+
+      {rawMode ? (
+        <Textarea
+          rows={3}
+          className="font-mono text-[12px]"
+          value={text}
+          placeholder='{"seed": 42}'
+          onChange={(e) => {
+            const v = e.target.value;
+            setText(v);
+            onChange(v.trim() === "" ? null : v);
+          }}
+        />
+      ) : (
+        <div className="stack" style={{ gap: 4 }}>
+          {rows.map((r, i) => (
+            <div className="row" style={{ gap: 6 }} key={i}>
+              <Input
+                className="min-w-0 flex-1 font-mono text-[12px]"
+                value={r.key}
+                placeholder={placeholder ?? t("参数名")}
+                onChange={(e) => {
+                  const next = [...rows];
+                  next[i] = { ...next[i], key: e.target.value };
+                  commitRows(next);
+                }}
+              />
+              <div className="min-w-0 flex-1">
+                <VarInput
+                  value={r.value}
+                  placeholder={t("值")}
+                  flowVars={flowVars}
+                  onChange={(v) => {
+                    const next = [...rows];
+                    next[i] = { ...next[i], value: v };
+                    commitRows(next);
+                  }}
+                />
+              </div>
+              <Button
+                size="icon-sm"
+                variant="ghost"
+                title={t("删掉这一行")}
+                onClick={() => commitRows(rows.filter((_, n) => n !== i))}
+              >
+                <Icon name="x" size={12} />
+              </Button>
+            </div>
+          ))}
+          <div className="row" style={{ gap: 6 }}>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setRows([...rows, { key: "", value: "" }])}
+            >
+              <Icon name="plus" size={12} />
+              {t("添加参数")}
+            </Button>
+            {rows.length === 0 && (
+              <span className="faint tiny">{t("例如 top_p = 0.9、seed = 42")}</span>
+            )}
+          </div>
+        </div>
+      )}
+
+      {hint && <span className="field-hint">{hint}</span>}
+      {(err || rawInvalid) && (
+        <span className="field-hint text-destructive">
+          {err ?? t("JSON 格式有误，运行时会报错")}
+        </span>
+      )}
+    </div>
+  );
+}
+
 // ---------------------------------------------------------------- 坐标
 //
 // 坐标是 RPA 里最容易填错的东西（屏幕点 vs 像素），所以这里只收整数、
@@ -911,6 +1177,9 @@ function PointField({
 }) {
   const x = value?.x;
   const y = value?.y;
+  /** 倒计时秒数：null = 没在拾取。留 3 秒是把光标挪到目标上的时间 */
+  const [count, setCount] = useState<number | null>(null);
+  const [pickErr, setPickErr] = useState<string | null>(null);
   const set = (nx: number | null, ny: number | null) => {
     if (nx === null && ny === null) {
       onChange(null);
@@ -918,6 +1187,30 @@ function PointField({
     }
     onChange({ x: nx ?? 0, y: ny ?? 0 });
   };
+
+  useEffect(() => {
+    if (count === null) return;
+    if (count > 0) {
+      const id = window.setTimeout(() => setCount(count - 1), 1000);
+      return () => window.clearTimeout(id);
+    }
+    let alive = true;
+    api
+      .cursorPosition()
+      .then((p) => {
+        if (alive) set(Math.round(p.x), Math.round(p.y));
+      })
+      .catch((e) => {
+        if (alive) setPickErr(errText(e));
+      })
+      .finally(() => {
+        if (alive) setCount(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [count]);
+
   return (
     <div className="field">
       <span className="field-label">{label}</span>
@@ -934,7 +1227,31 @@ function PointField({
           placeholder="y"
           onChange={(e) => set(x ?? null, e.target.value === "" ? null : Number(e.target.value))}
         />
+        <Button
+          size="xs"
+          variant="outline"
+          className="flex-none"
+          disabled={count !== null}
+          title={t("拾取光标位置：点一下，3 秒内把光标移到目标位置")}
+          onClick={() => {
+            setPickErr(null);
+            setCount(3);
+          }}
+        >
+          <Icon name="crosshair" size={12} />
+          {count !== null ? t("{n} 秒", { n: count }) : t("拾取")}
+        </Button>
       </div>
+      {count !== null && (
+        <span className="field-hint">
+          {t("把光标移到目标位置，{n} 秒后自动填入…", { n: count })}
+        </span>
+      )}
+      {pickErr && (
+        <span className="field-hint" style={{ color: "var(--danger)" }}>
+          {pickErr}
+        </span>
+      )}
       {hint && <span className="field-hint">{hint}</span>}
     </div>
   );
@@ -1345,7 +1662,7 @@ function describeCandidate(c: SelectorCandidate | undefined): string {
   if (c.identifier) parts.push(`#${c.identifier}`);
   if (c.role) parts.push(c.role);
   if (c.title) parts.push(`"${c.title}"`);
-  if (c.path.length) parts.push(`path(${c.path.length})`);
+  if (c.path?.length) parts.push(`path(${c.path.length})`);
   return parts.join("  ") || "—";
 }
 
@@ -1461,6 +1778,104 @@ function AppPicker({ value, onChange }: { value: string; onChange: (v: string) =
         </Command>
       </PopoverContent>
     </Popover>
+  );
+}
+
+// ---------------------------------------------------------------- Android 设备
+
+/**
+ * Android 设备选择：输入框保留手填（序列号可以用 $变量），旁边的浮层列出
+ * `adb devices` 当前连着的机器，省得为了抄序列号去开终端。
+ */
+function AndroidDevicePicker({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  const [devices, setDevices] = useState<AndroidDevice[]>([]);
+  const [open, setOpen] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const load = () => {
+    setLoading(true);
+    setError("");
+    api
+      .androidDevices()
+      .then(setDevices)
+      .catch((e) => {
+        setDevices([]);
+        setError(errText(e));
+      })
+      .finally(() => setLoading(false));
+  };
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={t("例如 R58M123456A，支持 $变量")}
+        className="flex-1"
+      />
+      <Popover
+        open={open}
+        onOpenChange={(v) => {
+          setOpen(v);
+          if (v) load();
+        }}
+      >
+        <PopoverTrigger asChild>
+          <Button size="sm" variant="outline" className="shrink-0">
+            {t("选择设备")}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-[320px] p-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="small">{t("adb devices 检测到的设备")}</span>
+            <Button size="sm" variant="outline" disabled={loading} onClick={load}>
+              {loading ? t("扫描中") : t("刷新")}
+            </Button>
+          </div>
+          {error && (
+            <div className="field-hint" style={{ padding: "6px 4px" }}>
+              {error}
+            </div>
+          )}
+          <Command shouldFilter={false} className="mt-1.5">
+            <CommandList className="max-h-[190px]">
+              {devices.length === 0 ? (
+                <div className="empty" style={{ padding: "14px 8px" }}>
+                  {loading ? t("正在检测…") : t("没有检测到设备")}
+                </div>
+              ) : (
+                <CommandGroup>
+                  {devices.map((d) => (
+                    <CommandItem
+                      key={d.serial}
+                      value={d.serial}
+                      onSelect={() => {
+                        onChange(d.serial);
+                        setOpen(false);
+                      }}
+                      className="flex items-baseline gap-2 rounded-[8px] px-2 py-1.5"
+                    >
+                      <span>{d.model ?? d.serial}</span>
+                      <span className="mono small ml-auto">{d.serial}</span>
+                      {d.state !== "device" && (
+                        <Badge variant="outline">{d.state}</Badge>
+                      )}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    </div>
   );
 }
 
@@ -1871,12 +2286,24 @@ const PATH_NAMES = new Set([
   "dest",
   "destination",
   "save_to",
+  // `source` 是文件移动/转换类工具的来源路径。
+  "source",
 ]);
 
-function isPathParam(name: string): boolean {
+/** 描述里明确提到本地文件/路径：参数名认不出来时靠它补上选择按钮。 */
+const PATH_DESC_HINT =
+  /(本地(文件|路径)|文件路径|文件地址|local (file|path)|file path|path to (the )?(file|pdf|document))/i;
+
+/** 同时接受网址的参数（如 markitdown 的 `uri`）不显示文件选择按钮。 */
+const URL_HINT = /(url|http|网址|uri)/i;
+
+function isPathParam(name: string, description?: string): boolean {
   const n = name.toLowerCase();
   if (PATH_NAMES.has(n)) return true;
-  return /(^|_)(path|paths|file|files|dir|folder|filename)$/.test(n);
+  if (/(^|_)(path|paths|file|files|dir|folder|filename)$/.test(n)) return true;
+  if (!description || URL_HINT.test(description)) return false;
+  // 认错最坏只是多一个按钮；漏掉的代价是用户得手敲绝对路径。
+  return PATH_DESC_HINT.test(description);
 }
 
 /** 明确是「要写出的文件」的参数：给「另存为…」就够，不用再给「选择文件」 */
@@ -1954,10 +2381,9 @@ function PathVarInput({
     setBusy(true);
     setErr(null);
     try {
-      const base = value.split("/").pop() ?? "";
       const got = await api.pickSavePath(
         t("选择保存位置"),
-        base && !base.includes("$") ? base : "",
+        saveDefaultName(value, undefined, placeholder),
       );
       if (got) onChange(got);
     } catch (e) {
@@ -2300,7 +2726,7 @@ function McpArgsField({
                   value={value}
                   // 有 Schema 示例就用它，别拿「例如 www.bing.com」糊弄 rows 这种参数
                   placeholder={placeholderOf(p) || t("例如 www.bing.com")}
-                  pick={isPathParam(name)}
+                  pick={isPathParam(name, p.description)}
                   onChange={(v) => write(withArg(parsed.obj, name, v))}
                 />
                 {(PARAM_TIP[name] ?? p.description) && (
@@ -2324,7 +2750,7 @@ function McpArgsField({
         }
 
         // 路径类参数：给「选择文件…」，写操作再给一个「另存为…」
-        if (isPathParam(name)) {
+        if (isPathParam(name, p.description)) {
           return (
             <label className="field" key={name}>
               {labelNode}

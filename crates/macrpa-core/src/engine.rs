@@ -108,6 +108,12 @@ pub struct RunOptions {
     pub ai_image: crate::ai::AiConfig,
     /// 文生视频节点（ai_video）用的配置；留默认 = 沿用 `ai`。
     pub ai_video: crate::ai::AiConfig,
+    /// 验证码 OCR 用的看图模型（设置 → AI → 验证码模型）。
+    ///
+    /// `None` = 用户没单独配，验证码节点回落到 macOS 自带 OCR。
+    /// 单独一档而不是沿用 `ai`：对话档常常是纯文本模型（DeepSeek / Kimi），
+    /// 拿它去读图片只会得到 400。
+    pub ai_ocr: Option<crate::ai::AiConfig>,
     /// 向量库节点（vector_store）用的配置；留默认 = 沿用 `ai`。
     pub ai_embed: crate::ai::AiConfig,
     /// 百度翻译节点的凭证（设置 → AI → 百度翻译）。
@@ -208,6 +214,27 @@ pub const MAX_SUB_DEPTH: usize = 8;
 const NEED_BROWSER: &str =
     "还没有浏览器会话：网页节点必须跟在「打开浏览器」节点后面";
 
+/// 把模型/MacOS OCR 的原始回复清洗成验证码。
+///
+/// 模型即使被要求"只输出字符"，仍可能回 `验证码：AB12`、`AB12。`、
+/// `"a b c d"`。这里只留字母/数字/汉字，去掉标点、引号和空白；
+/// 取冒号后的最后一段，避免把"验证码："也当成字符。
+fn clean_captcha(raw: &str) -> String {
+    let tail = raw.trim().rsplit([':', '：']).next().unwrap_or(raw);
+    tail.chars()
+        .filter(|c| c.is_alphanumeric())
+        .collect::<String>()
+}
+
+/// 临时文件离开作用域时清理，包括 `?` 提前返回的错误路径。
+struct RemoveFileOnDrop(std::path::PathBuf);
+
+impl Drop for RemoveFileOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
 impl Default for RunOptions {
     fn default() -> Self {
         Self {
@@ -219,6 +246,7 @@ impl Default for RunOptions {
             ai: crate::ai::AiConfig::default(),
             ai_image: crate::ai::AiConfig::default(),
             ai_video: crate::ai::AiConfig::default(),
+            ai_ocr: None,
             ai_embed: crate::ai::AiConfig::default(),
             baidu: crate::baidu::BaiduConfig::default(),
             vector_dir: None,
@@ -344,7 +372,29 @@ impl<'a> Engine<'a> {
             .is_some_and(|c| c.load(Ordering::Relaxed))
     }
 
-    pub fn run(mut self, flow: &Flow) -> RunReport {
+    /// 执行整条流程。
+    ///
+    /// 顶层放到 8MB 栈的线程里跑：`execute()` 的 match 有上百个分支，单帧很大，
+    /// 子流程递归 8 层在默认 2MB 的阻塞线程上会直接栈溢出（整个进程 abort），
+    /// 深度上限还没机会报错。子流程递归沿用同一线程，不会每层再开一个。
+    pub fn run(self, flow: &Flow) -> RunReport {
+        if self.opts.depth > 0 {
+            return self.run_flow(flow);
+        }
+        std::thread::scope(|scope| {
+            let handle = std::thread::Builder::new()
+                .name("macrpa-flow".into())
+                .stack_size(8 * 1024 * 1024)
+                .spawn_scoped(scope, move || self.run_flow(flow))
+                .expect("创建流程执行线程失败");
+            match handle.join() {
+                Ok(report) => report,
+                Err(payload) => std::panic::resume_unwind(payload),
+            }
+        })
+    }
+
+    fn run_flow(mut self, flow: &Flow) -> RunReport {
         let started = Instant::now();
         // 进度收尾交给 Drop：run() 有七八个提前返回的分支（校验失败、
         // 起跑节点不存在…），逐个补 finish 迟早漏一个，界面就会永远显示"还在跑"。
@@ -1635,17 +1685,35 @@ impl<'a> Engine<'a> {
     /// 需要它；目前这道校验放在保存前的 `validate_flow` 里，引擎侧只靠深度上限兜底。
     fn exec_node(&mut self, flow: &Flow, node: &Node) -> CoreResult<NodeOutcome> {
         match &node.kind {
-            NodeKind::Click { target, button, count } => {
-                if self.opts.dry_run {
-                    let _ = self.resolve(target)?;
-                    return Ok(NodeOutcome::ok(format!("[演练] 已定位 {}", target.description)));
-                }
-                let handle = self.resolve(target)?;
+            NodeKind::Click { target, button, count, point } => {
                 let verb = match button {
                     MouseButton::Left => "点击",
                     MouseButton::Right => "右键点击",
                     MouseButton::Middle => "中键点击",
                 };
+                // 坐标模式：不碰元素树，直接把光标移到 (x, y) 再合成点击。
+                // 选择器命中多个元素 / 元素没有稳定标识时，这是能走通的那条路。
+                if let Some(p) = point {
+                    if self.opts.dry_run {
+                        return Ok(NodeOutcome::ok(format!(
+                            "[演练] 将移动光标到 ({:.0}, {:.0}) 并{verb}",
+                            p.x, p.y
+                        )));
+                    }
+                    for _ in 0..(*count).max(1) {
+                        self.ax.click_point_with(*p, *button)?;
+                        std::thread::sleep(Duration::from_millis(60));
+                    }
+                    return Ok(NodeOutcome::ok_tier(
+                        format!("{verb} @ ({:.0}, {:.0})", p.x, p.y),
+                        Some("Synthetic".into()),
+                    ));
+                }
+                if self.opts.dry_run {
+                    let _ = self.resolve(target)?;
+                    return Ok(NodeOutcome::ok(format!("[演练] 已定位 {}", target.description)));
+                }
+                let handle = self.resolve(target)?;
                 if matches!(button, MouseButton::Left) {
                     // 左键走三级降级：AXPress 对原生控件最可靠
                     let mut tier = None;
@@ -1911,6 +1979,39 @@ impl<'a> Engine<'a> {
                 Ok(NodeOutcome::ok(format!("已等待 {secs} 秒")))
             }
 
+            NodeKind::Android { action, device, package, by, selector, text, x, y, x2, y2, duration_ms, keycode, path, into, timeout_ms } => {
+                let action = action.trim();
+                let device = self.resolve_text(device);
+                if self.opts.dry_run {
+                    return Ok(NodeOutcome::ok(format!("[演练] Android {action}（设备 {}）", if device.is_empty() { "未选择" } else { &device })));
+                }
+                let by = match by.trim() {
+                    "text" => Some(crate::android::SelectorBy::Text),
+                    "resource_id" => Some(crate::android::SelectorBy::ResourceId),
+                    "content_desc" => Some(crate::android::SelectorBy::ContentDescription),
+                    _ => None,
+                };
+                let selector = self.resolve_text(selector);
+                let result = match action {
+                    "launch" => crate::android::launch(&device, &self.resolve_text(package)).map(|_| "已启动 Android 应用".to_string()),
+                    "tap" => if let Some(by) = by { crate::android::tap_selector(&device, by, &selector, *timeout_ms).map(|_| format!("已点击控件「{selector}」")) } else { crate::android::tap(&device, *x, *y).map(|_| format!("已点击坐标 ({x}, {y})")) },
+                    "type" => crate::android::type_text(&device, &self.resolve_text(text)).map(|_| "已输入文本（ADB input text 对中文支持有限）".to_string()),
+                    "swipe" => crate::android::swipe(&device, *x, *y, *x2, *y2, *duration_ms).map(|_| "已完成滑动".to_string()),
+                    "key" => { let code = self.resolve_text(keycode); crate::android::key(&device, &code).map(|_| format!("已按下 {code}")) },
+                    "read_text" => crate::android::read_text(&device, by, (!selector.is_empty()).then_some(selector.as_str()), *timeout_ms).map(|value| {
+                        if !into.trim().is_empty() { self.vars.insert(into.trim().to_string(), Value::Str(value.clone())); }
+                        format!("已读取 Android 文本（{} 字符）", value.chars().count())
+                    }),
+                    "screenshot" => crate::android::screenshot(&device).and_then(|bytes| {
+                        let output = self.resolve_text(path);
+                        if output.trim().is_empty() { return Err(CoreError::Other("请填写 Android 截图保存路径".into())); }
+                        std::fs::write(&output, bytes).map_err(|e| CoreError::Other(format!("保存 Android 截图失败：{e}")))?;
+                        Ok(format!("Android 截图已保存：{output}"))
+                    }),
+                    _ => Err(CoreError::Other(format!("未知 Android 操作：{action}"))),
+                }?;
+                Ok(NodeOutcome::ok(result))
+            }
             NodeKind::Assert { target, state } => {
                 match self.resolve(target) {
                     Ok(_) if matches!(state, WaitState::Exists | WaitState::Enabled) => {
@@ -3764,6 +3865,7 @@ impl<'a> Engine<'a> {
                 model,
                 temperature,
                 max_tokens,
+                extra,
             } => {
                 // 提示词要支持「文字里夹变量」：`$Result 请根据以上内容回答`
                 // 才是用户真正会写的句子。resolve_text 只认整串是变量名，
@@ -3811,6 +3913,7 @@ impl<'a> Engine<'a> {
                     temperature: *temperature,
                     max_tokens: *max_tokens,
                     images: Vec::new(),
+                    extra: self.parse_extra(extra)?,
                 };
                 let reply = crate::ai::chat(&cfg, &req)?;
 
@@ -3931,6 +4034,7 @@ impl<'a> Engine<'a> {
                             temperature: None,
                             max_tokens: None,
                             images: Vec::new(),
+                            extra: None,
                         };
                         match crate::ai::chat(&cfg, &req) {
                             Ok(reply) => {
@@ -3986,6 +4090,7 @@ impl<'a> Engine<'a> {
                 model,
                 size,
                 into,
+                extra,
             } => {
                 // 画面描述同样是"文字里夹变量"的场景（"画一只$动物"），
                 // 和 AI 对话节点的提示词保持一致的模板语义
@@ -4012,6 +4117,7 @@ impl<'a> Engine<'a> {
                         prompt: &prompt,
                         model: model.as_deref(),
                         size: size.as_deref(),
+                        extra: self.parse_extra(extra)?,
                     },
                 )?;
 
@@ -4039,6 +4145,7 @@ impl<'a> Engine<'a> {
                 size,
                 poll_secs,
                 into,
+                extra,
             } => {
                 let prompt = self.resolve_text(prompt);
                 if prompt.trim().is_empty() {
@@ -4071,6 +4178,7 @@ impl<'a> Engine<'a> {
                         duration: *duration,
                         size: size.as_deref(),
                         poll_secs: if *poll_secs == 0 { 600 } else { *poll_secs },
+                        extra: self.parse_extra(extra)?,
                     },
                 )?;
 
@@ -4327,9 +4435,12 @@ impl<'a> Engine<'a> {
                     }
                 };
 
-                // 2) 图片像素 → 屏幕点。Retina 截图的像素数是逻辑尺寸的 2 倍，
-                //    模型给的是像素坐标，直接拿去点会偏一倍。
-                let scale = screen_scale(&path, self.capture.and_then(|c| c.display()));
+                // 2) 换算出屏幕点。模型按约定给的是 0–1 的相对比例（不受各家接口
+                //    内部缩放的影响）；老版本模型仍可能回像素值，这里按 >1 识别出来
+                //    并以截图缩放比兜底。
+                let png = png_size(&path);
+                let display = self.capture.and_then(|c| c.display()).filter(|d| d.is_sane());
+                let scale = screen_scale(&path, display);
                 let data_url = crate::ai::image_data_url(&path, 8 * 1024 * 1024);
                 if temp {
                     let _ = std::fs::remove_file(&path);
@@ -4364,9 +4475,8 @@ impl<'a> Engine<'a> {
                 };
                 let (px, py) = (coord("x"), coord("y"));
 
-                self.vars.insert(into.clone(), parsed.clone());
-
                 if !found {
+                    self.vars.insert(into.clone(), parsed.clone());
                     let text = match &parsed {
                         Value::Map(m) => match m.get("text") {
                             Some(Value::Str(s)) => s.clone(),
@@ -4386,9 +4496,44 @@ impl<'a> Engine<'a> {
                     )));
                 }
 
-                let (sx, sy) = (px / scale, py / scale);
+                // 逻辑尺寸用来把 0–1 的比例换成屏幕点；拿不到 DisplayInfo 时用
+                // 截图自身尺寸 ÷ 缩放比兜底。
+                let (lw, lh) = match display {
+                    Some(d) => (d.width, d.height),
+                    None => (
+                        png.map(|(w, _)| w).unwrap_or(0) as f64 / scale,
+                        png.map(|(_, h)| h).unwrap_or(0) as f64 / scale,
+                    ),
+                };
+                let (sx, sy) = if (0.0..=1.0).contains(&px) && (0.0..=1.0).contains(&py) {
+                    (px * lw, py * lh)
+                } else {
+                    // 老格式：像素坐标，按截图缩放比换回逻辑点
+                    (px / scale, py / scale)
+                };
+
+                // 变量里也存屏幕点，和日志 / 点击保持一致；模型的原始输出留一份，
+                // 方便排查模型是不是没按相对坐标答。
+                let mut out = parsed.clone();
+                if let Value::Map(m) = &mut out {
+                    m.insert("raw_x".into(), Value::Float(px));
+                    m.insert("raw_y".into(), Value::Float(py));
+                    m.insert("x".into(), Value::Int(sx.round() as i64));
+                    m.insert("y".into(), Value::Int(sy.round() as i64));
+                }
+                self.vars.insert(into.clone(), out);
+
                 let mut msg = format!("找到「{prompt}」@ 屏幕 ({sx:.0}, {sy:.0})");
                 if *click {
+                    // CGEvent 在没辅助功能权限时会静默丢弃，日志却写"已点击"——
+                    // 先把权限点破，免得用户以为点了、实际什么也没发生。
+                    if !self.ax.permission().accessibility {
+                        return Err(CoreError::Other(
+                            "已定位到目标，但辅助功能权限未授予，模拟点击会被系统丢弃。\
+                             到「设置 → 权限」授权并重启 App 后再运行"
+                                .into(),
+                        ));
+                    }
                     self.ax.click_point(Point::new(sx, sy))?;
                     msg.push_str("，已点击");
                 }
@@ -4484,23 +4629,88 @@ impl<'a> Engine<'a> {
                 Ok(NodeOutcome::ok(format!("已点击 {selector}")))
             }
 
-            NodeKind::BrowserType { selector, text } => {
+            NodeKind::BrowserType {
+                selector,
+                text,
+                captcha,
+            } => {
                 let selector = self.resolve_text(selector);
                 if selector.trim().is_empty() {
                     return Err(CoreError::Other("网页输入节点没有填写 CSS 选择器".into()));
                 }
-                let text = self.resolve_text(text);
+                // 验证码模式：填了 captcha 就忽略 text，先识别再输入。
+                let captcha = captcha
+                    .as_ref()
+                    .map(|s| self.resolve_text(s))
+                    .filter(|s| !s.trim().is_empty());
+
                 if self.opts.dry_run {
-                    return Ok(NodeOutcome::ok(format!(
-                        "[演练] 将往 {selector} 输入 {} 字",
-                        text.chars().count()
-                    )));
+                    return Ok(NodeOutcome::ok(match &captcha {
+                        Some(cap) => format!("[演练] 将识别验证码 {cap} 并填入 {selector}"),
+                        None => format!(
+                            "[演练] 将往 {selector} 输入 {} 字",
+                            self.resolve_text(text).chars().count()
+                        ),
+                    }));
                 }
+
+                let mut recognized = None;
+                let text = match captcha {
+                    Some(cap) => {
+                        // 临时文件用完就删：验证码一张就够，别留下满目录的截图
+                        let shot = std::env::temp_dir().join(format!(
+                            "macrpa-captcha-{}-{}.png",
+                            std::process::id(),
+                            std::time::SystemTime::now()
+                                .duration_since(std::time::UNIX_EPOCH)
+                                .map(|d| d.as_nanos())
+                                .unwrap_or(0)
+                        ));
+                        let _cleanup = RemoveFileOnDrop(shot.clone());
+                        let shot_str = shot.to_string_lossy().to_string();
+                        let bytes = self.require_browser()?.screenshot_element(&cap, &shot_str)?;
+
+                        // 优先用设置里的「验证码模型」：自带 Vision OCR 对
+                        // 干扰线/扭曲字符基本没救，模型看图明显更准。
+                        let raw = if let Some(cfg) = self.opts.ai_ocr.as_ref() {
+                            let data_url =
+                                crate::ai::image_data_url(&shot, 8 * 1024 * 1024)?;
+                            crate::ai::captcha_text(cfg, &data_url, cfg.timeout_secs)?
+                        } else {
+                            let ocr = self.ocr.ok_or_else(|| {
+                                CoreError::Other(
+                                    "验证码识别需要 OCR：请到「设置 → AI → 验证码模型」配一个支持图片输入的模型，或让本机 OCR 可用"
+                                        .into(),
+                                )
+                            })?;
+                            let langs = vec!["en-US".to_string()];
+                            ocr.recognize(&shot, &langs, false)?.text
+                        };
+                        let code = clean_captcha(&raw);
+                        if code.is_empty() {
+                            return Err(CoreError::Other(format!(
+                                "验证码识别结果为空（截到 {bytes} 字节，模型原样返回「{}」）：确认 {cap} 指向图片/画布本身，而不是空白容器",
+                                raw.trim()
+                            )));
+                        }
+                        if code.chars().count() > 12 {
+                            return Err(CoreError::Other(format!(
+                                "验证码模型返回的内容不像验证码（{} 字）：{}。检查 {cap} 是否截到了整块登录面板",
+                                code.chars().count(),
+                                code
+                            )));
+                        }
+                        recognized = Some(code.clone());
+                        code
+                    }
+                    None => self.resolve_text(text),
+                };
+
                 self.require_browser()?.fill(&selector, &text)?;
-                Ok(NodeOutcome::ok(format!(
-                    "已输入 {} 字到 {selector}",
-                    text.chars().count()
-                )))
+                Ok(NodeOutcome::ok(match recognized {
+                    Some(code) => format!("已识别验证码「{code}」并填入 {selector}"),
+                    None => format!("已输入 {} 字到 {selector}", text.chars().count()),
+                }))
             }
 
             NodeKind::BrowserRead { selector, into } => {
@@ -5032,6 +5242,7 @@ impl<'a> Engine<'a> {
                 tool,
                 args,
                 into,
+                save_to,
             } => {
                 let key = self.resolve_text(server);
                 let tool = self.resolve_text(tool);
@@ -5097,12 +5308,77 @@ impl<'a> Engine<'a> {
                 };
                 self.vars.insert(into.clone(), stored);
 
-                Ok(NodeOutcome::ok(format!(
+                let mut message = format!(
                     "{}.{tool} → {} 字（{}）",
                     cfg.id,
                     result.text.chars().count(),
                     cfg.transport.kind()
-                )))
+                );
+                if let Some(path) = save_to.as_ref().map(|p| self.resolve_path(p)) {
+                    if !path.trim().is_empty() {
+                        let path = path.trim().to_string();
+                        // 优先取结构化结果里的正文（markitdown 返回 {"result": "# md"}）；
+                        // 没有就退回纯文本，再退回整段 JSON。
+                        let body = result
+                            .json
+                            .as_ref()
+                            .and_then(|j| {
+                                ["result", "content", "markdown", "text"]
+                                    .iter()
+                                    .find_map(|k| {
+                                        j.get(*k)
+                                            .and_then(|v| v.as_str())
+                                            .map(str::trim)
+                                            .filter(|s| !s.is_empty())
+                                            .map(str::to_string)
+                                    })
+                            })
+                            .or_else(|| {
+                                (!result.text.trim().is_empty()).then(|| result.text.clone())
+                            })
+                            .or_else(|| {
+                                result.json.as_ref().map(|j| {
+                                    serde_json::to_string_pretty(j)
+                                        .unwrap_or_else(|_| j.to_string())
+                                })
+                            })
+                            .unwrap_or_default();
+                        // 服务端有时会回一个只有空 result 的壳（{"result": ""}）
+                        let empty_wrapper = serde_json::from_str::<serde_json::Value>(body.trim())
+                            .ok()
+                            .and_then(|v| v.as_object().cloned())
+                            .map(|o| {
+                                o.len() == 1
+                                    && o.get("result")
+                                        .and_then(|r| r.as_str())
+                                        == Some("")
+                            })
+                            .unwrap_or(false);
+                        if body.trim().is_empty() || empty_wrapper {
+                            return Err(CoreError::Other(format!(
+                                "MCP 工具 {}.{tool} 返回了空内容，没有写入 {path}。\
+                                 检查参数里的 uri / 地址是否指向可直接读取的文档",
+                                cfg.id
+                            )));
+                        }
+                        if let Some(parent) = std::path::Path::new(&path).parent() {
+                            if !parent.as_os_str().is_empty() {
+                                std::fs::create_dir_all(parent).map_err(|e| {
+                                    CoreError::Other(format!(
+                                        "创建目录 {} 失败：{e}",
+                                        parent.display()
+                                    ))
+                                })?;
+                            }
+                        }
+                        std::fs::write(&path, &body).map_err(|e| {
+                            CoreError::Other(format!("写入 {path} 失败：{e}"))
+                        })?;
+                        message.push_str(&format!("；已写入 {path}"));
+                    }
+                }
+
+                Ok(NodeOutcome::ok(message))
             }
 
             NodeKind::Notion {
@@ -6394,6 +6670,27 @@ impl<'a> Engine<'a> {
         out
     }
 
+    /// 解析节点里的「自定义参数」：先解析 JSON，再在值上替换 `$变量`。
+    ///
+    /// 必须是对象——数组或标量合并进请求体没有意义，早报错比发出去被
+    /// 厂商返回一个含糊的 400 更好排查。
+    fn parse_extra(&self, raw: &Option<String>) -> CoreResult<Option<serde_json::Value>> {
+        let Some(raw) = raw else { return Ok(None) };
+        if raw.trim().is_empty() {
+            return Ok(None);
+        }
+        let parsed: serde_json::Value = serde_json::from_str(raw).map_err(|e| {
+            CoreError::Other(format!("自定义参数不是合法 JSON（{e}）：{raw}"))
+        })?;
+        let v = self.resolve_json(&parsed);
+        if !v.is_object() {
+            return Err(CoreError::Other(format!(
+                "自定义参数必须是 JSON 对象，例如 {{\"seed\": 42}}：{raw}"
+            )));
+        }
+        Ok(Some(v))
+    }
+
     /// 扫模板里的 `$name` / `${name}`，列出引擎里**查不到**的变量名。
     ///
     /// 只为了把"静默失败"变成"看得见的提示"：`$result` 拼成小写而变量实际叫
@@ -7418,10 +7715,10 @@ fn screen_scale(path: &std::path::Path, display: Option<crate::ports::DisplayInf
     }
 }
 
-/// 只读 PNG 头里的宽度（IHDR 的宽固定在第 16..20 字节）。
+/// 读 PNG 头里的像素宽高（IHDR 固定在第 16..24 字节）。
 ///
-/// 不引图像库：这里只需要一个数字，为它拉一个解码器不值得。
-fn png_width(path: &std::path::Path) -> Option<u32> {
+/// 不引图像库：这里只要两个数字，为它拉一个解码器不值得。
+fn png_size(path: &std::path::Path) -> Option<(u32, u32)> {
     use std::io::Read;
     let mut f = std::fs::File::open(path).ok()?;
     let mut head = [0u8; 24];
@@ -7429,7 +7726,14 @@ fn png_width(path: &std::path::Path) -> Option<u32> {
     if &head[0..8] != b"\x89PNG\r\n\x1a\n" {
         return None;
     }
-    Some(u32::from_be_bytes([head[16], head[17], head[18], head[19]]))
+    let w = u32::from_be_bytes([head[16], head[17], head[18], head[19]]);
+    let h = u32::from_be_bytes([head[20], head[21], head[22], head[23]]);
+    Some((w, h))
+}
+
+/// 只要宽度时的便捷包装。
+fn png_width(path: &std::path::Path) -> Option<u32> {
+    png_size(path).map(|(w, _)| w)
 }
 
 /// 跑一条系统 CLI：非零退出把 stderr 原样带回（权限类失败用户能一眼看出去哪开）。
@@ -8403,6 +8707,7 @@ mod tests {
             "点击登录",
             NodeKind::Click {
                 target: login_target(),
+                point: None,
                 button: MouseButton::Left,
                 count: 1,
             },
@@ -9742,6 +10047,7 @@ mod tests {
                     }),
                     selector: sel,
                 },
+                point: None,
                 button: MouseButton::Left,
                 count: 1,
             },
@@ -9794,6 +10100,7 @@ mod tests {
                     }),
                     selector: sel,
                 },
+                point: None,
                 button: MouseButton::Left,
                 count: 1,
             },
@@ -9971,6 +10278,7 @@ mod tests {
                 model: None,
                 temperature: None,
                 max_tokens: None,
+                extra: None,
             },
         ));
         f
@@ -10013,6 +10321,7 @@ mod tests {
                     model: None,
                     temperature: None,
                     max_tokens: None,
+                    extra: None,
                 },
             ));
             f
@@ -10059,6 +10368,7 @@ mod tests {
                 model: None,
                 size: None,
                 into: into.into(),
+                extra: None,
             },
         ));
         f
@@ -10104,6 +10414,7 @@ mod tests {
                 size: None,
                 poll_secs: 0,
                 into: into.into(),
+                extra: None,
             },
         ));
         f
@@ -12837,6 +13148,7 @@ mod tests {
                 tool: tool.into(),
                 args: args.into(),
                 into: "out".into(),
+                save_to: None,
             },
         ));
         f

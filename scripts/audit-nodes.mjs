@@ -78,8 +78,16 @@ function parseEngineArms() {
     for (const fn of new Set(calls)) {
       const at = src.indexOf(`fn ${fn}(`);
       if (at < 0) continue;
-      // 取到下一个顶层 `    fn ` 为止，避免把整个 impl 都算进来
-      const next = src.indexOf("\n    fn ", at + 1);
+      // 取到下一个顶层方法为止。方法可能是 `pub fn` / `async fn`；
+      // 只找 `    fn ` 会越过这些方法，把后续节点的权限依赖串进当前节点。
+      const nextMethod = /\n    (?:(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?fn )/.exec(
+        src.slice(at + 1),
+      );
+      const methodEnd = nextMethod ? at + 1 + nextMethod.index : -1;
+      // Rust 的文档注释位于方法签名之前；截在注释起点，避免把下一方法的
+      // 示例/说明（例如 `screencapture`）误算成当前方法的依赖。
+      const docsEnd = src.indexOf("\n    ///", at + 1);
+      const next = [methodEnd, docsEnd].filter((i) => i > 0).sort((a, b) => a - b)[0] ?? -1;
       extra += src.slice(at, next > 0 ? next : at + 4000);
     }
     if (extra) arms.set(variant, body + "\n" + extra);

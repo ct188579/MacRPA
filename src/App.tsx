@@ -25,6 +25,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { PageFallback } from "./components/Boundaries";
 import CommandPalette, { type Command } from "./components/CommandPalette";
 import AssistantPanel from "./components/AssistantPanel";
+import Announcement, { shouldShowAnnouncement } from "./components/Announcement";
 import { ConfirmHost } from "./components/Confirm";
 import { Button } from "@/components/ui/button";
 import { Alert } from "@/components/ui/alert";
@@ -161,6 +162,8 @@ export default function App() {
   const [cmd, setCmd] = useState(false);
   /** AI小助手抽屉。⌘K 仍是命令面板；悬浮球打开这里（球可拖动）。 */
   const [assist, setAssist] = useState(false);
+  /** 启动公告：点「不再提示」后写本机，之后不再自动弹 */
+  const [notice, setNotice] = useState(shouldShowAnnouncement);
   /** 当前打开的面板；null = 只看画布 */
   const [panel, setPanel] = useState<PanelKey | null>(null);
 
@@ -563,6 +566,16 @@ export default function App() {
         onPointerMove={onPillPointerMove}
         onPointerUp={endPillDrag}
         onPointerCancel={endPillDrag}
+        // 不带这张网的话，指针捕获被浏览器收走（例如从图标上起了原生图片拖拽）
+        // 会收不到 pointerup，拖拽状态留在原地——松手后球还会跟着 hover 走。
+        onLostPointerCapture={() => {
+          if (pillDrag.current) {
+            pillDrag.current = null;
+            setPillDragging(false);
+          }
+        }}
+        // 图标是 <img>，浏览器默认可拖，会在按下后转成原生图片拖拽、吞掉 pointerup
+        onDragStart={(e) => e.preventDefault()}
         // 拖过就用算出来的绝对坐标；没拖过继续用 CSS 里的 right/bottom 定位
         style={
           pillXY
@@ -578,13 +591,15 @@ export default function App() {
         title={t("AI小助手：对话式搭建 / 排查工作流（可以拖到别处，免得挡住结果）")}
       >
         <span className="assistant-dot">
-          <img src={brandIcon} alt="" aria-hidden="true" />
+          <img src={brandIcon} alt="" aria-hidden="true" draggable={false} />
         </span>
         {t("AI小助手")}
       </motion.button>
 
       {/* 应用内确认框的宿主。挂在最外层：数据层回调（组件树外）也能调 askConfirm */}
       <ConfirmHost />
+
+      {notice && <Announcement onClose={() => setNotice(false)} />}
 
       <AnimatePresence>
         {cmd && <CommandPalette commands={commands} onClose={() => setCmd(false)} />}

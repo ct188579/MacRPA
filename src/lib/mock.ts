@@ -438,6 +438,7 @@ interface MockAi {
   image?: MockEndpoint;
   video?: MockEndpoint;
   embed?: MockEndpoint;
+  ocr?: MockEndpoint;
   /** 小助手可切换的模型（结构与后端 ModelPreset 对齐；key 明文只存在浏览器里） */
   assistant_models?: { id: string; name: string; base_url: string | null; model: string; api_key: string | null }[];
 }
@@ -493,6 +494,7 @@ function mockAiView(): AiSettingsView {
     image: epView(s.image),
     video: epView(s.video),
     embed: epView(s.embed),
+    ocr: epView(s.ocr),
     assistant_models: (s.assistant_models ?? []).map((p) => {
       const k = p.api_key?.trim() || "";
       return {
@@ -2623,6 +2625,8 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
   const flows = loadFlows();
 
   switch (cmd) {
+    case "android_devices":
+      return [] as unknown as T;
     case "permission_status":
       return {
         accessibility: false,
@@ -3131,6 +3135,7 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
         image: applyEp(cur.image, withSnakeAliases((args.image ?? {}) as Record<string, unknown>)),
         video: applyEp(cur.video, withSnakeAliases((args.video ?? {}) as Record<string, unknown>)),
         embed: applyEp(cur.embed, withSnakeAliases((args.embed ?? {}) as Record<string, unknown>)),
+        ocr: applyEp(cur.ocr, withSnakeAliases((args.ocr ?? {}) as Record<string, unknown>)),
         assistant_models: cur.assistant_models,
       };
       localStorage.setItem(LS_AI, JSON.stringify(next));

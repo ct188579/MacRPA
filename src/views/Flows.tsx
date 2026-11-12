@@ -980,6 +980,29 @@ function RunPanel({
 }
 
 /**
+ * 状态文案堆叠器，用于「AI 诊断 → 诊断中…」这类会换字的按钮。
+ *
+ * 不能直接替换按钮里的文本：WKWebView 在按钮宽度变化的那一帧，会把上一帧
+ * 的绘制结果（按钮边框 + 旧文案）残留在同一层，视觉上就是「诊断诊断」两个
+ * 词叠在一起。这里所有状态的文案共享同一个网格格、只切 visibility，按钮
+ * 宽高从头到尾不变，也就不存在那次会残留的重排重绘。
+ */
+function SteadyLabel({ labels, active }: { labels: string[]; active: number }) {
+  return (
+    <span style={{ display: "grid", placeItems: "center" }}>
+      {labels.map((label, i) => (
+        <span
+          key={i}
+          style={{ gridArea: "1 / 1", visibility: i === active ? "visible" : "hidden" }}
+        >
+          {label}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/**
  * 一键 AI 诊断 / 自愈修复。
  *
  * 诊断只读：把报错与失败步骤交给模型解释。修复是写操作：
@@ -1065,10 +1088,24 @@ function AiFixBox({
         <span className="faint tiny">{t("运行失败自动诊断 → 修复 → 应用重跑")}</span>
         <div className="spacer" />
         <Button size="sm" variant="outline" onClick={diagnose} disabled={busy !== ""}>
-          {busy === "diagnose" ? t("诊断中…") : diagnosis ? t("重新诊断") : t("AI 诊断")}
+          <SteadyLabel
+            labels={[
+              t("AI 诊断"),
+              t("重新诊断"),
+              t("诊断中…"),
+            ]}
+            active={busy === "diagnose" ? 2 : diagnosis ? 1 : 0}
+          />
         </Button>
         <Button size="sm" onClick={fix} disabled={busy !== ""}>
-          {busy === "fix" ? t("修复中…") : proposal ? t("重新修复") : t("AI 修复")}
+          <SteadyLabel
+            labels={[
+              t("AI 修复"),
+              t("重新修复"),
+              t("修复中…"),
+            ]}
+            active={busy === "fix" ? 2 : proposal ? 1 : 0}
+          />
         </Button>
       </div>
 
@@ -1095,7 +1132,10 @@ function AiFixBox({
             </div>
           ) : (
             <Button size="sm" style={{ marginTop: 6 }} onClick={apply} disabled={busy !== ""}>
-              {busy === "apply" ? t("应用中…") : t("应用修复（覆盖当前流程）")}
+              <SteadyLabel
+                labels={[t("应用修复（覆盖当前流程）"), t("应用中…")]}
+                active={busy === "apply" ? 1 : 0}
+              />
             </Button>
           )}
         </div>

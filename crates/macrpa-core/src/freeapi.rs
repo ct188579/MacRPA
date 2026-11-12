@@ -1,6 +1,6 @@
 //! 免费聚合 API 节点。
 //!
-//! 一个节点覆盖 10 个免费接口（来源 free-api 文档，**2026-10-24 逐条实测**）：
+//! 一个节点覆盖 9 个免费接口（来源 free-api 文档，**2026-10-24 逐条实测**）：
 //! 开发工具 / 信息查询 / 娱乐素材 / 爬虫。统一 GET 请求，JSON 响应进变量，
 //! 图片响应（二维码 / Picsum）必须落盘。
 //!
@@ -26,7 +26,7 @@
 //!
 //! 文档勘误（实测）：
 //! - 二维码生成：`frame`、`e`、`size` 实际均为必填（官方参数表只写了 text/size）
-//! - ICP 备案查询（api-bz/temp.php）：该地址实测是「扒站爬虫」接口，ICP 专用地址已 404，接口不可用，未收录
+//! - ICP 备案查询（api-bz/temp.php）：专用地址已 404，接口不可用，未收录
 //! - 火车票查询：参数表缺 `departure` / `arrival` / `date`，按请求示例补全（该接口已失效，仅留档）
 
 use serde_json::Value as Json;
@@ -115,7 +115,7 @@ macro_rules! alapi {
 
 static NO_DEFAULTS: &[(&str, &str)] = &[];
 
-/// 全部 11 个接口（10 个免鉴权 GET + 1 个 ALAPI token 接口）。
+/// 全部 10 个接口（9 个免鉴权 GET + 1 个 ALAPI token 接口）。
 /// 顺序即前端下拉顺序。
 pub static APIS: &[FreeApiDef] = &[
     api!("hash", "字符串加密", "https://v2.xxapi.cn/api/hash", false,
@@ -139,8 +139,6 @@ pub static APIS: &[FreeApiDef] = &[
         NO_DEFAULTS, "msg(要检测的语句)；返回 num=1 表示存在敏感词，ci 为命中词", true),
     api!("bing", "必应每日壁纸", "https://v2.xxapi.cn/api/bing", false,
         NO_DEFAULTS, "无需参数；返回 data 为图片地址（下载图片用 HTTP 节点 + save_to）"),
-    api!("bazhan", "扒站爬虫", "https://v.api.aa1.cn/api/api-bz/temp.php", false,
-        NO_DEFAULTS, "url(要扒取的网站)；返回 downloadurl 打包下载地址。请遵守目标站 robots 协议与相关法规"),
     alapi!("video_parse", "短视频聚合解析（需会员）", "https://v3.alapi.cn/api/video/url",
         NO_DEFAULTS, &["url"],
         "url(短视频分享链接)；返回 data.title / data.video_url / data.cover_url / data.type(1 视频 2 图集) / data.pics。ALAPI 会员接口，入门会员 1000 次/天；Token 在 alapi.cn 控制台获取",
@@ -505,7 +503,7 @@ mod tests {
         let n = keys.len();
         keys.dedup();
         assert_eq!(keys.len(), n, "api key 重复");
-        assert_eq!(n, 11, "应为 11 个接口（10 免鉴权 + 1 ALAPI）");
+        assert_eq!(n, 10, "应为 10 个接口（9 免鉴权 + 1 ALAPI）");
         // 按要求不再收录需要鉴权的 apihz 系接口
         assert!(api_def("dwz").is_none() && api_def("weather").is_none() && api_def("ssq").is_none());
         // 翻译已整体换成百度翻译（crate::baidu），这里不该再有 ai_translate

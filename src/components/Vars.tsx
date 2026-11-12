@@ -8,7 +8,10 @@
  * - `VarTable`：运行结果面板里的完整版，长文本/表格都能看。
  */
 
+import { useState } from "react";
 import { t } from "../lib/i18n";
+import Icon from "./Icon";
+import { Button } from "@/components/ui/button";
 import {
   Table,
   TableBody,
@@ -83,6 +86,24 @@ export function prettyValue(raw: unknown, max = 60): string {
   }
 }
 
+/**
+ * 不截断的完整值。对象按缩进排版——展开后一长串单行 JSON 还是没法读。
+ * 表格 / 列表仍然只给摘要（展开成几千行没有意义），和 `prettyValue` 保持一致。
+ */
+function fullValue(raw: unknown): string {
+  const v = unwrap(raw);
+  if (v === null || v === undefined) return "—";
+  if (typeof v === "string") return v;
+  if (typeof v === "number" || typeof v === "boolean") return String(v);
+  if (isTable(v)) return t("表格 {n} 行", { n: v.rows.length });
+  if (Array.isArray(v)) return t("列表 {n} 项", { n: v.length });
+  try {
+    return JSON.stringify(v, null, 2);
+  } catch {
+    return String(v);
+  }
+}
+
 export function VarChips({ vars }: { vars: Record<string, unknown> }) {
   const entries = Object.entries(vars ?? {});
   if (!entries.length) return <span className="faint tiny">{t("还没有变量")}</span>;
@@ -90,7 +111,7 @@ export function VarChips({ vars }: { vars: Record<string, unknown> }) {
   return (
     <div className="var-chips">
       {shown.map(([k, v]) => (
-        <span className="var-chip" key={k} title={`$${k} = ${prettyValue(v, 400)}`}>
+        <span className="var-chip" key={k} title={`$${k} = ${fullValue(v)}`}>
           <b>${k}</b> = {prettyValue(v, 22)}
         </span>
       ))}
@@ -103,6 +124,15 @@ export function VarChips({ vars }: { vars: Record<string, unknown> }) {
 
 export function VarTable({ vars }: { vars: Record<string, unknown> }) {
   const entries = Object.entries(vars ?? {});
+  /** 展开过完整值的变量名。默认收起，长值不再被 `…` 吃掉 */
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const toggle = (k: string) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(k)) next.delete(k);
+      else next.add(k);
+      return next;
+    });
   if (!entries.length) {
     return (
       <div className="faint small" style={{ padding: "8px 12px" }}>
@@ -120,15 +150,44 @@ export function VarTable({ vars }: { vars: Record<string, unknown> }) {
         </TableRow>
       </TableHeader>
       <TableBody>
-        {entries.map(([k, v]) => (
-          <TableRow key={k}>
-            <TableCell className="mono">${k}</TableCell>
-            <TableCell className="faint tiny">{typeOf(v)}</TableCell>
-            <TableCell className="mono" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-              {prettyValue(v, 600)}
-            </TableCell>
-          </TableRow>
-        ))}
+        {entries.map(([k, v]) => {
+          const shown = prettyValue(v, 600);
+          // prettyValue 截断时会多出一个 `…`，长度因此超过 600
+          const truncated = shown.length > 600;
+          const open = truncated && expanded.has(k);
+          return (
+            <TableRow key={k}>
+              <TableCell className="mono">${k}</TableCell>
+              <TableCell className="faint tiny">{typeOf(v)}</TableCell>
+              <TableCell className="mono" style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
+                <div
+                  style={
+                    open
+                      ? { maxHeight: 360, overflowY: "auto", whiteSpace: "pre-wrap", wordBreak: "break-word" }
+                      : undefined
+                  }
+                >
+                  {open ? fullValue(v) : shown}
+                </div>
+                {truncated && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    className="mt-1 h-5 px-1.5 text-[11px]"
+                    onClick={() => toggle(k)}
+                  >
+                    <Icon
+                      name="chevron"
+                      size={11}
+                      style={{ transform: open ? "rotate(180deg)" : undefined }}
+                    />
+                    {open ? t("收起") : t("展开")}
+                  </Button>
+                )}
+              </TableCell>
+            </TableRow>
+          );
+        })}
       </TableBody>
     </Table>
   );

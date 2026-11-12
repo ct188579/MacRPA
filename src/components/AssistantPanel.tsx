@@ -663,10 +663,12 @@ export default function AssistantPanel({
         }
       }
 
-      // 收尾：用完整文本覆盖（流式解码出的前缀可能少几个尾部字符）
+      // 收尾：用完整文本覆盖（流式解码出的前缀可能少几个尾部字符）。
+      // 再过一遍 unwrapReply：后端解析失败降级时，这里仍能剥掉协议 JSON 外壳。
+      const answer = unwrapReply(r.text);
       updateMsg(placeholderIndex, (m) => ({
         ...m,
-        content: r.text,
+        content: answer,
         streaming: false,
         // 收完自动折叠，想看再点开
         thinkOpen: false,
@@ -678,13 +680,13 @@ export default function AssistantPanel({
         history: [
           ...s.history,
           { role: "user", content: message },
-          { role: "assistant", content: r.text },
+          { role: "assistant", content: answer },
         ],
       }));
 
       if (r.action && r.action.type !== "chat") {
         await executeAction(r.action, message);
-      } else if (claimsBuiltFlow(r.text)) {
+      } else if (claimsBuiltFlow(answer)) {
         // 嘴上说「已为您生成流程」但 action 是空的：照它说的真做一次。
         // 让用户照着这句话去画布上找一个不存在的流程，比多做一次生成糟得多。
         await executeAction({ type: "build_flow", requirement: message }, message);

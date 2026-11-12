@@ -88,6 +88,15 @@ pub fn run() {
         .on_menu_event(|app, event| {
             menubar::handle_event(app, event.id().as_ref());
         })
+        // 点红叉只隐藏窗口，不销毁。窗口一旦销毁，Dock 图标点回来时
+        // `get_webview_window("main")` 就是 None，只能看到一个没有窗口的进程。
+        // 隐藏还有一个好处：热键 / 定时 / webhook 都在进程里，关窗口不该把它们带走。
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        })
         .setup(|app| {
             // 上次开过热键服务的话，这里自动恢复监听。
             // 放线程里做：建 tap 失败（没权限）不该拦住窗口显示，
@@ -181,6 +190,7 @@ pub fn run() {
             commands::system::app_meta,
             commands::system::set_menu_language,
             commands::system::cursor_position,
+            commands::system::android_devices,
             commands::system::open_external,
             // 拾取器
             commands::inspector::snapshot_app,
@@ -323,14 +333,14 @@ pub fn run() {
                     api.prevent_exit();
                 }
             }
-            // Dock 图标点击：窗口被 ⌘W 关掉后从这里找回来
-            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
-                if !has_visible_windows {
-                    use tauri::Manager;
-                    if let Some(w) = app.get_webview_window("main") {
-                        let _ = w.show();
-                        let _ = w.set_focus();
-                    }
+            // Dock 图标点击：窗口被红叉 / ⌘W 藏起来后从这里找回来。
+            // 不看 has_visible_windows：窗口 hide 之后它可能仍被算作"存在"，
+            // 无条件 show/focus 才不会出现"点了 Dock 还是没反应"。
+            tauri::RunEvent::Reopen { .. } => {
+                use tauri::Manager;
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.show();
+                    let _ = w.set_focus();
                 }
             }
             // 正常退出前把 MCP 服务进程收掉，别留一堆孤儿 node 进程
@@ -556,6 +566,8 @@ pub fn execute_flow_full(
         // 生图 / 视频 / 向量各自独立档，留空的档在设置层回落对话配置
         ai_image: settings::image_config(&ctx.data_dir),
         ai_video: settings::video_config(&ctx.data_dir),
+        // 验证码模型：没配就是 None，引擎回落到本机 OCR
+        ai_ocr: settings::ocr_config(&ctx.data_dir),
         ai_embed: settings::embed_config(&ctx.data_dir),
         // 百度翻译凭证：热键/定时/深链触发的流程也一样要能翻译
         baidu: settings::baidu_config(&ctx.data_dir),

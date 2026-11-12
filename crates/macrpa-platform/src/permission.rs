@@ -401,10 +401,29 @@ fn screen_probe_cached() -> ScreenProbe {
 
 /// 屏幕录制到底能不能用。
 ///
-/// 系统预检查说行，或者探测**确证**能读到别人的窗口标题。探测"判不了"
-/// （空桌面）不算有权限，但也不会因此把用户卡住——那种情况下预检查通常是准的。
+/// 打包后的 App 以 `CGPreflightScreenCaptureAccess` 为准：它和真正调截图 API
+/// 走的是同一条 TCC 记录，说不行就是不行。以前这里还 OR 了能力探测，结果在
+/// macOS 15 上探测能读到系统 UI（菜单栏 / 控制中心）的窗口标题，未授权也判成
+/// "有权限"，界面显示已打开、截图却只拿到壁纸——正是要修的这次。
+///
+/// 探测只保留给开发版二进制（不在 .app 里）：那种情况下 TCC 记录挂在终端 /
+/// 解释器身上，preflight 问的是错的对象，只能靠能力探测判断。
 pub fn screen_recording_granted() -> bool {
-    screen_preflight() || screen_probe_cached() == ScreenProbe::Granted
+    if screen_preflight() {
+        return true;
+    }
+    if running_in_bundle() {
+        return false;
+    }
+    screen_probe_cached() == ScreenProbe::Granted
+}
+
+/// 当前进程是否跑在 `.app` 里（打包版 / 从 DMG 启动）。
+fn running_in_bundle() -> bool {
+    std::env::current_exe()
+        .ok()
+        .and_then(|p| app_bundle_of(&p))
+        .is_some()
 }
 
 /// 丢掉探测缓存。重置授权后必须调用，否则 3 秒内还会返回旧结论。
@@ -631,7 +650,7 @@ pub fn diagnose() -> PermissionDetail {
     let acc = ax_api || ax_probe == AxProbe::Granted;
     let screen_pre = screen_preflight();
     let screen_prb = screen_probe_cached();
-    let screen = screen_pre || screen_prb == ScreenProbe::Granted;
+    let screen = screen_recording_granted();
     let auto = automation_state();
 
     let hint = build_hint(
@@ -639,7 +658,6 @@ pub fn diagnose() -> PermissionDetail {
         ax_api,
         ax_probe,
         screen_pre,
-        screen_prb,
         bundle.is_some(),
         translocated,
         &signature,
@@ -672,7 +690,6 @@ fn build_hint(
     ax_api: bool,
     ax_probe: AxProbe,
     screen_preflight: bool,
-    screen_probe: ScreenProbe,
     in_bundle: bool,
     translocated: bool,
     signature: &str,
@@ -681,7 +698,9 @@ fn build_hint(
     // 屏幕录制的最终结论由两个来源合成，与 `screen_recording_granted()` 保持同一口径：
     // 以前这里额外收一个 `screen` 参数，等于允许调用方传一个跟 pre/probe 对不上的值，
     // 提示文案就可能跟卡片上的结论互相矛盾。
-    let screen = screen_preflight || screen_probe == ScreenProbe::Granted;
+    // 屏幕录制的结论直接问 screen_recording_granted()，保证卡片、提示和真正
+    // 截图时的判据完全一致。之前的 OR 逻辑会让提示和实际能力互相矛盾。
+    let screen = screen_recording_granted();
 
     if translocated {
         return "应用正从 DMG / 下载目录的临时位置运行（macOS 的 App Translocation），\
@@ -729,20 +748,12 @@ fn build_hint(
             "屏幕录制：开发版二进制的授权对象是终端 / 解释器，不是你的 App。\
              用打包后的 MacRPA.app 测。"
                 .into()
-        } else if screen_probe == ScreenProbe::Inconclusive {
-            // 判不了的时候绝不能断言"没授权"：空桌面上启动就会走到这里
-            "屏幕录制：系统预检查说未授权，但屏幕上没有别的窗口可供比对，无法判定实际能力。\
-             如果系统设置里已经勾选，功能多半是好的；想确认就在有其它窗口时点一次「重新检测」。"
-                .into()
-        } else if signature == "adhoc" {
-            "屏幕录制：系统预检查说未授权，能力探测也读不到别的应用的窗口标题 —— \
-             说明那条授权记录绑的是**旧版本的指纹**（重装 / 重新打包都会这样）。\
-             点「重置屏幕录制授权」清掉旧记录，然后点「重启 App」——系统只会在下次启动时\
-             重新弹窗并判定（屏幕录制必须重启才生效）。"
-                .into()
         } else {
-            "屏幕录制：还没授权。点「重置屏幕录制授权」，然后点「重启 App」让系统弹窗，\
-             允许后功能即生效。"
+            // 打包版只认 preflight：开关亮着也可能是旧指纹那条记录，实际截图
+            // 只会拿到壁纸，所以这里统一引导"重置 → 重启 → 重新勾选"。
+            "屏幕录制：当前这份 App 实际没有被放行。重装 / 重新打包后 ad-hoc 指纹会变，\
+             系统设置里那个亮着的开关可能是旧记录的——点「重置屏幕录制授权」，\
+             再点「重启 App」，等系统重新弹窗后勾选，最后再重启一次让权限生效。"
                 .into()
         });
     } else if !screen_preflight {
@@ -1069,24 +1080,6 @@ mod tests {
         assert!(!verdict(false, ScreenProbe::Inconclusive));
     }
 
-    /// 判不了的时候不能断言"没授权"——那正是用户抱怨的假阴性。
-    #[test]
-    fn inconclusive_probe_never_claims_unauthorized() {
-        let hint = build_hint(
-            true,
-            true,
-            AxProbe::Granted,
-            false,
-            ScreenProbe::Inconclusive,
-            true,
-            false,
-            "adhoc",
-            AutomationState::Granted,
-        );
-        assert!(hint.contains("无法判定"), "应说明判不了：{hint}");
-        assert!(!hint.contains("还没授权"), "不能断言未授权：{hint}");
-    }
-
     /// 预检查为假但探测确证 → 必须说"可用"，这是"授权了却显示未授权"的解药。
     #[test]
     fn probe_confirmed_but_preflight_false_reads_as_usable() {
@@ -1095,7 +1088,6 @@ mod tests {
             true,
             AxProbe::Granted,
             false,
-            ScreenProbe::Granted,
             true,
             false,
             "adhoc",

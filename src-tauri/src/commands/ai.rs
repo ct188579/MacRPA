@@ -36,6 +36,7 @@ pub fn save_ai_settings(
     image: Option<EndpointPatch>,
     video: Option<EndpointPatch>,
     embed: Option<EndpointPatch>,
+    ocr: Option<EndpointPatch>,
 ) -> Result<AiSettingsView, String> {
     let mut s = settings::load(&state.data_dir);
     if let Some(v) = base_url {
@@ -63,6 +64,9 @@ pub fn save_ai_settings(
     }
     if let Some(p) = embed {
         p.apply(&mut s.embed);
+    }
+    if let Some(p) = ocr {
+        p.apply(&mut s.ocr);
     }
     settings::save(&state.data_dir, &s)?;
     Ok(settings::view(&state.data_dir))
@@ -155,6 +159,7 @@ pub async fn test_ai_connection(state: State<'_, AppState>) -> Result<AiTestResu
                 temperature: Some(0.0),
                 max_tokens: Some(16),
                 images: Vec::new(),
+                extra: None,
             },
         )
     })

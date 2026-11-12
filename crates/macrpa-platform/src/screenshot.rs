@@ -20,7 +20,7 @@ pub enum CaptureError {
     Failed(String),
     #[error("IO 错误：{0}")]
     Io(#[from] std::io::Error),
-    #[error("截图权限未授予（屏幕录制）：系统设置 → 隐私与安全性 → 屏幕录制 里勾选本 App，重启应用后生效")]
+    #[error("截图权限未授予（屏幕录制）：打开「系统设置 → 隐私与安全性 → 屏幕录制」勾选 MacRPA，然后重启 App。若开关本来就是亮的（重装 / 重新打包后常见），先在 MacRPA 的「设置 → 权限」里点「重置屏幕录制授权」，再重新授权并重启")]
     PermissionDenied,
 }
 
@@ -44,6 +44,12 @@ pub fn capture_window(path: &Path, window_id: u32) -> Result<()> {
 }
 
 fn run_capture(path: &Path, region: Option<Rect>, window_id: Option<u32>) -> Result<()> {
+    // 权限硬前提：未授权时 screencapture 也会 exit 0，但图里只有壁纸。
+    // 探测在 macOS 15 上可能误判成"有权限"，所以这里以 preflight 为准直接拦下，
+    // 把「AI 看图找不到目标」变成明确的权限错误。
+    if !super::permission::screen_recording_granted() {
+        return Err(CaptureError::PermissionDenied);
+    }
     // 内容级权限校验：未授权时 screencapture 也会 exit 0，但图里只有壁纸——
     // 先探测一次，把「静默的壁纸图」变成明确的权限错误。
     if super::permission::screen_capture_content_blocked() {

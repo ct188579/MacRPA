@@ -141,6 +141,10 @@ pub enum NodeKind {
     // ---------- UI 动作 ----------
     Click {
         target: Target,
+        /// 屏幕坐标：填了就跳过元素定位，直接"移动光标 → 合成点击"。
+        /// 用于选择器命中多个元素、或目标根本没有稳定标识的界面。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        point: Option<crate::geom::Point>,
         #[serde(default = "default_button")]
         button: MouseButton,
         #[serde(default = "default_count")]
@@ -235,6 +239,39 @@ pub enum NodeKind {
         target: Target,
         #[serde(default = "default_wait_state")]
         state: WaitState,
+    },
+
+    /// Android 手机操作。具体节点由 `action` 字段区分，设备通过 ADB serial 选择。
+    Android {
+        action: String,
+        #[serde(default)]
+        device: String,
+        #[serde(default)]
+        package: String,
+        #[serde(default)]
+        by: String,
+        #[serde(default)]
+        selector: String,
+        #[serde(default)]
+        text: String,
+        #[serde(default)]
+        x: i32,
+        #[serde(default)]
+        y: i32,
+        #[serde(default)]
+        x2: i32,
+        #[serde(default)]
+        y2: i32,
+        #[serde(default = "default_android_swipe_ms")]
+        duration_ms: u64,
+        #[serde(default)]
+        keycode: String,
+        #[serde(default)]
+        path: String,
+        #[serde(default)]
+        into: String,
+        #[serde(default = "default_android_timeout_ms")]
+        timeout_ms: u64,
     },
 
     // ---------- 数据 ----------
@@ -889,6 +926,10 @@ pub enum NodeKind {
         temperature: Option<f64>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         max_tokens: Option<u32>,
+        /// 自定义请求参数（JSON 对象字符串），深合并进请求体。
+        /// 厂商的可选字段（seed / top_p / thinking / watermark…）都靠它透传。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        extra: Option<String>,
     },
     /// AI 生图（OpenAI 兼容 `/images/generations`），图片存成本地文件。
     ///
@@ -905,6 +946,9 @@ pub enum NodeKind {
         size: Option<String>,
         /// 图片保存路径（目录不存在会创建）
         into: String,
+        /// 自定义请求参数（JSON 对象字符串），深合并进请求体
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        extra: Option<String>,
     },
     /// AI 文生视频（OpenAI `/videos` 协议，Sora 兼容端点），MP4 存成本地文件。
     ///
@@ -927,6 +971,10 @@ pub enum NodeKind {
         poll_secs: u64,
         /// MP4 保存路径（目录不存在会创建）
         into: String,
+        /// 自定义请求参数（JSON 对象字符串），深合并进请求体；
+        /// 百炼这类把可选项放在 parameters 里的，写 {"parameters":{...}} 即可
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        extra: Option<String>,
     },
     /// AI 批量处理表格：逐行调一次模型，把结果写回一列。
     ///
@@ -1142,15 +1190,15 @@ pub enum NodeKind {
     /// 也是"找图点击"的正确替代——模型能容忍主题、字号、语言变化，
     /// 不要求像素级模板匹配。
     ///
-    /// 返回的坐标是**图片像素**，节点内部按截图实测尺寸换算回屏幕点，
-    /// 所以 Retina 屏也不会点偏。
+    /// 返回的坐标是模型给的**相对比例**（0–1），节点内部乘逻辑屏幕尺寸换成
+    /// 屏幕点，因此不受各家接口内部缩放、也不受 Retina 影响。
     Vision {
         /// 要模型回答什么，如「找到「提交」按钮」
         prompt: String,
         /// 图片路径；留空 = 现截一张全屏
         #[serde(default, skip_serializing_if = "Option::is_none")]
         image: Option<String>,
-        /// 结构化结果（found / x / y / text）存进这个变量
+        /// 结构化结果（found / x / y / text，x/y 为屏幕点）存进这个变量
         #[serde(default = "default_vision_into")]
         into: String,
         /// 找到坐标后直接点过去（省一个点击节点）
@@ -1220,6 +1268,10 @@ pub enum NodeKind {
     BrowserType {
         selector: String,
         text: String,
+        /// 可选：验证码元素选择器。填了就忽略 `text`——先截这个元素做 OCR，
+        /// 再把识别结果填进 `selector`，省掉「截图 → 识别 → 输入」三步。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        captcha: Option<String>,
     },
     /// 发送按键：`Enter` / `Tab` / `Escape` / `Meta+A` / 方向键等。
     ///
@@ -1430,7 +1482,7 @@ pub enum NodeKind {
 
     /// 调用一个 MCP 插件（插件市场里装的服务的某个工具）。
     ///
-    /// 只存 `server` / `tool` / `args` 三样，**不存命令与密钥**：
+    /// 只存 `server` / `tool` / `args` 这些调用信息，**不存命令与密钥**：
     /// 配置在 `mcp-servers.json` 里，流程文件可以随便分享。
     /// 同一个服务换个装法（npx 换 uvx、本地换远端），流程不用改。
     McpCall {
@@ -1442,6 +1494,10 @@ pub enum NodeKind {
         #[serde(default)]
         args: String,
         into: String,
+        /// 可选：把工具返回的文本写到这个文件。
+        /// 文档转换类工具（markitdown）只返回 Markdown 文本，不落盘就没法用。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        save_to: Option<String>,
     },
 
     /// 发一封邮件。
@@ -1540,6 +1596,14 @@ fn default_hover_ms() -> u64 {
 }
 fn default_drag_ms() -> u64 {
     600
+}
+
+fn default_android_swipe_ms() -> u64 {
+    350
+}
+
+fn default_android_timeout_ms() -> u64 {
+    10_000
 }
 fn default_threshold() -> f64 {
     0.88
@@ -1937,6 +2001,7 @@ impl NodeKind {
         "wait_until",
         "sleep",
         "assert",
+        "android",
         "set_var",
         "compute",
         "regex_extract",
@@ -2034,6 +2099,7 @@ impl NodeKind {
             NodeKind::WaitUntil { .. } => "wait_until",
             NodeKind::Sleep { .. } => "sleep",
             NodeKind::Assert { .. } => "assert",
+            NodeKind::Android { .. } => "android",
             NodeKind::SetVar { .. } => "set_var",
             NodeKind::Compute { .. } => "compute",
             NodeKind::RegexExtract { .. } => "regex_extract",
@@ -2153,6 +2219,10 @@ impl NodeKind {
                 // 自定义节点跑的是用户自己写的命令 / 接口，从调用方看不出会做什么，
                 // 按 Shell 同档审批。清单里的 `destructive` 只能往上加，不能减。
                 | NodeKind::Custom { .. }
+        ) || matches!(
+            self,
+            NodeKind::Android { action, .. }
+                if matches!(action.as_str(), "tap" | "type" | "swipe" | "key")
         ) || matches!(
             self,
             // Notion 的建页面 / 追加内容块是写远端状态；查询/读取不算
@@ -2645,6 +2715,7 @@ mod tests {
     fn destructive_nodes_flagged() {
         let n = Node::new("c", "点击", NodeKind::Click {
             target: Target::default(),
+            point: None,
             button: MouseButton::Left,
             count: 1,
         });

@@ -28,7 +28,7 @@ const PINYIN: Record<string, string> = {
   系: "xi", 统: "tong", 机: "ji", 协: "xie", 扩: "kuo", 展: "zhan", 插: "cha",
   具: "ju",
   局: "ju", 域: "yu", 共: "gong", 享: "xiang",
-  收: "shou", 送: "song", 推: "tui",
+  收: "shou", 送: "song", 推: "tui", 手: "shou",
   // —— 常用动作/名词，给以后加节点留余量 ——
   复: "fu", 粘: "zhan", 贴: "tie", 移: "yi", 除: "chu", 删: "shan",
   保: "bao", 存: "cun", 导: "dao", 出: "chu", 判: "pan", 比: "bi",

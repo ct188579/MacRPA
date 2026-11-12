@@ -421,9 +421,9 @@ export const MCP_PRESETS: Record<string, McpPresetTool[]> = {
     {
       name: "convert_to_markdown",
       what: "转成 Markdown",
-      params: "uri（网址或本地路径）",
+      params: "uri（文档网址）",
       args: {
-        "uri": "/Users/you/Documents/年报.pdf"
+        "uri": "https://example.com/年报.pdf"
       },
     },
   ],

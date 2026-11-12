@@ -15,7 +15,6 @@ const FREE_API_LABELS: Record<string, string> = {
   ping: "连通检测",
   mgc: "敏感词",
   bing: "必应壁纸",
-  bazhan: "扒站",
   video_parse: "短视频解析",
 };
 
@@ -47,12 +46,19 @@ export type FieldKind =
   | "email_account"
   /** 从流程库里选一条（sub_flow 用） */
   | "flow"
+  /** 选一台已连接的 Android 设备：可手填序列号，也可从 `adb devices` 里挑（android 用） */
+  | "android_device"
   /** 文件 / 文件夹路径列表：多行输入 + 系统原生选择按钮（lan_share 用） */
   | "paths"
   /** 屏幕点坐标 {x, y}：两个数字输入（drag 的终点、find_image 的区域用） */
   | "point"
   /** 屏幕矩形 {origin:{x,y}, size:{width,height}}：四个数字输入 */
-  | "rect";
+  | "rect"
+  /**
+   * 键值对编辑器：一行一个 key / value，整体序列化成 JSON 对象字符串存储。
+   * 给 AI 节点的「自定义参数」用——厂商可选字段太多，让用户直接写 JSON 门槛太高。
+   */
+  | "json_object";
 
 export interface FieldSpec {
   key: string;
@@ -210,12 +216,15 @@ const targetField = (): FieldSpec => ({
  */
 function freeApiFields(opts: {
   binary?: boolean;
+  /** 图片类接口在「存储」面板里预填的文件名（必须带扩展名） */
+  pickerName?: string;
   hint: string;
   token?: boolean;
   urlInto?: string;
   intoHint?: string;
 }): FieldSpec[] {
-  const { binary, hint, token, urlInto, intoHint } = opts;  const fields: FieldSpec[] = [
+  const { binary, hint, pickerName, token, urlInto, intoHint } = opts;
+  const fields: FieldSpec[] = [
     {
       key: "params",
       label: "参数（每行 name=value）",
@@ -225,7 +234,7 @@ function freeApiFields(opts: {
     },
   ];
   if (binary) {
-    fields.push({ key: "save_to", label: "图片保存到（必填）", kind: "text", picker: "save", placeholder: "/tmp/qr.png", hint: "图片接口必须落盘；变量里存的是路径" });
+    fields.push({ key: "save_to", label: "图片保存到（必填）", kind: "text", picker: "save", pickerName: pickerName ?? "图片.png", placeholder: "/tmp/qr.png", hint: "图片接口必须落盘；变量里存的是路径" });
   }
   if (token) {
     fields.push({
@@ -262,6 +271,8 @@ function freeApiPreset(
   label: string,
   opts: {
     binary?: boolean;
+    /** 图片类接口在「存储」面板里预填的文件名（必须带扩展名） */
+    pickerName?: string;
     token?: boolean;
     category?: Category;
     hint: string;
@@ -296,6 +307,7 @@ function freeApiPreset(
     },
     fields: freeApiFields({
       binary: opts.binary,
+      pickerName: opts.pickerName,
       token: opts.token,
       urlInto: opts.urlInto,
       intoHint: opts.intoHint,
@@ -403,7 +415,12 @@ function baiduTranslatePreset(
   key: string,
   action: string,
   label: string,
-  opts: { input: boolean; output: "save" | "dir" | false }
+  opts: {
+    input: boolean;
+    output: "save" | "dir" | false;
+    /** 「存储」面板预填的文件名（必须带扩展名），避免默认的 untitled */
+    pickerName?: string;
+  }
 ): NodeSpec {
   const fields: FieldSpec[] = [];
   if (opts.input) {
@@ -423,6 +440,7 @@ function baiduTranslatePreset(
       label: opts.output === "dir" ? "输出目录" : "输出路径",
       kind: "text",
       picker: opts.output,
+      pickerName: opts.pickerName,
       placeholder:
         opts.output === "dir" ? "留空 = 与输入同目录" : "留空 = 与输入同目录自动推断",
       hint: opts.output === "dir" ? "解压到哪个文件夹" : "压缩包路径，通常以 .zip 结尾",
@@ -542,9 +560,15 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     label: "点击",
     category: "ui",
     destructive: true,
-    defaults: { target: emptyTarget(), button: "left", count: 1 },
+    defaults: { target: emptyTarget(), point: null, button: "left", count: 1 },
     fields: [
       targetField(),
+      {
+        key: "point",
+        label: "屏幕坐标（可选）",
+        kind: "point",
+        hint: "填了就跳过元素定位，先把光标移到这个点再点击。元素定位报「命中多个」或节点没有稳定标识时用它",
+      },
       {
         key: "button",
         label: "按键",
@@ -557,7 +581,10 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       },
       { key: "count", label: "点击次数", kind: "number", min: 1, max: 3 },
     ],
-    summary: (d) => str(d, "target", "description") || t("未指定目标"),
+    summary: (d) =>
+      d.point
+        ? `${t("坐标点击")} ${formatPoint(d.point)}`
+        : str(d, "target", "description") || t("未指定目标"),
   },
   type_text: {
     type: "type_text",
@@ -690,6 +717,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "template",
         label: "模板图片",
         kind: "text",
+        picker: "open",
         placeholder: "~/Pictures/btn.png",
         hint: "PNG / JPEG，支持 $变量。用「截图」节点先截一块按钮存下来最省事",
       },
@@ -762,6 +790,28 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     defaults: { target: emptyTarget(), state: "exists" },
     fields: [targetField(), { key: "state", label: "断言条件", kind: "select", options: WAIT_STATES }],
     summary: (d) => t("要求{state}", { state: t(labelOf(WAIT_STATES, d.state)) }),
+  },
+  android: {
+    type: "android",
+    label: "Android 手机操作",
+    category: "system",
+    defaults: { action: "tap", device: "", package: "", by: "text", selector: "", text: "", x: 0, y: 0, x2: 0, y2: 0, duration_ms: 400, keycode: "BACK", path: "", into: "", timeout_ms: 10000 },
+    fields: [
+      { key: "action", label: "操作", kind: "select", options: [{ value: "launch", label: "启动应用" }, { value: "tap", label: "点击" }, { value: "type", label: "输入文本" }, { value: "swipe", label: "滑动" }, { value: "key", label: "按键" }, { value: "read_text", label: "读取文本" }, { value: "screenshot", label: "截图" }] },
+      { key: "device", label: "设备序列号", kind: "android_device", hint: "运行 adb devices 查看序列号。需打开 USB 调试并授权这台电脑。" },
+      { key: "package", label: "应用包名", kind: "text", placeholder: "com.example.app" },
+      { key: "by", label: "控件定位方式", kind: "select", options: [{ value: "coordinate", label: "屏幕坐标" }, { value: "text", label: "文本" }, { value: "resource_id", label: "资源 ID" }, { value: "content_desc", label: "无障碍描述" }] },
+      { key: "selector", label: "控件定位内容", kind: "text" },
+      { key: "timeout_ms", label: "等待控件超时（毫秒）", kind: "number", min: 0, hint: "只影响按控件定位的「点击」和「读取文本」：控件还没出现就每 400ms 重试到超时。0 = 只找一次。" },
+      { key: "text", label: "输入内容", kind: "textarea", hint: "使用 adb shell input text；中文、表情及部分特殊字符可能无法输入。" },
+      { key: "x", label: "起点 X / 点击 X", kind: "number" }, { key: "y", label: "起点 Y / 点击 Y", kind: "number" },
+      { key: "x2", label: "终点 X", kind: "number" }, { key: "y2", label: "终点 Y", kind: "number" },
+      { key: "duration_ms", label: "滑动时长（毫秒）", kind: "number", min: 1 },
+      { key: "keycode", label: "按键", kind: "text", placeholder: "BACK / HOME / ENTER" },
+      { key: "path", label: "截图保存路径", kind: "text", picker: "save", pickerName: "android-screen.png" },
+      { key: "into", label: "读取结果存入变量", kind: "text", placeholder: "screen_text" },
+    ],
+    summary: (d) => `${t(labelOf([{ value: "launch", label: "启动应用" }, { value: "tap", label: "点击" }, { value: "type", label: "输入文本" }, { value: "swipe", label: "滑动" }, { value: "key", label: "按键" }, { value: "read_text", label: "读取文本" }, { value: "screenshot", label: "截图" }], d.action))} · ${d.device || "未选设备"}`,
   },
   /**
    * 通用等待：等的是**任意条件**，不是 AX 元素。
@@ -1465,6 +1515,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         label: "保存到",
         kind: "text",
         picker: "save",
+        pickerName: "视频.mp4",
         placeholder: "~/Downloads/",
         hint: "给目录就按时间自动命名（.ts / .mp4）；给文件就用这个名字",
       },
@@ -1601,19 +1652,18 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
           { value: "ping", label: "网站连通检测" },
           { value: "mgc", label: "敏感词检测" },
           { value: "bing", label: "必应每日壁纸" },
-          { value: "bazhan", label: "扒站爬虫" },
           { value: "video_parse", label: "短视频聚合解析（需会员）" },
         ],
-        hint: "11 个接口：10 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）",
+        hint: "10 个接口：9 个免费接口无需鉴权，短视频解析需要 ALAPI Token（会员接口还需会员）",
       },
       {
         key: "params",
         label: "参数（每行 name=value）",
         kind: "lines",
         placeholder: "text=你好\nsize=300",
-        hint: "按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；bazhan→url；video_parse→url。支持 $变量",
+        hint: "按接口填：hash→type/text；qrcode→text（frame/e/size 默认已带）；picsum→width/height；ping→url；mgc→msg；video_parse→url。支持 $变量",
       },
-      { key: "save_to", label: "图片保存到（图片类必填）", kind: "text", picker: "save", placeholder: "/tmp/qr.png", hint: "二维码 / Picsum 这类图片接口必须填；JSON 接口留空" },
+      { key: "save_to", label: "图片保存到（图片类必填）", kind: "text", picker: "save", pickerName: "图片.png", placeholder: "/tmp/qr.png", hint: "二维码 / Picsum 这类图片接口必须填；JSON 接口留空" },
       { key: "token", label: "ALAPI Token（ALAPI 接口用）", kind: "text", placeholder: "留空则读环境变量 ALAPI_TOKEN", hint: "到 alapi.cn 控制台获取；会明文写进流程文件，分享前清空" },
       { key: "into", label: "结果存入变量", kind: "text", hint: "JSON 响应原文 / 图片落盘路径 / 译文" },
       { key: "url_into", label: "直链存入变量（可选）", kind: "text", hint: "短视频解析会把 data.video_url 存到这里" },
@@ -1642,6 +1692,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
   }),
   free_api_qrcode: freeApiPreset("free_api_qrcode", "qrcode", "二维码生成", {
     binary: true,
+    pickerName: "二维码.png",
     hint: "text(二维码内容)；size/e/frame 默认已带全（实测均必填）",
   }),
   free_api_password: freeApiPreset("free_api_password", "password", "随机密码", {
@@ -1653,6 +1704,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
   }),
   free_api_picsum: freeApiPreset("free_api_picsum", "picsum", "随机图片", {
     binary: true,
+    pickerName: "随机图片.jpg",
     hint: "width/height(路径参数，像素)；grayscale(灰度)、blur(模糊 1-10)；图片落盘需配「保存到」",
   }),
   free_api_ping: freeApiPreset("free_api_ping", "ping", "网站连通检测", {
@@ -1663,9 +1715,6 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
   }),
   free_api_bing: freeApiPreset("free_api_bing", "bing", "必应每日壁纸", {
     hint: "无需参数；返回 data 为图片地址（下载图片用 HTTP 节点 + 保存到）",
-  }),
-  free_api_bazhan: freeApiPreset("free_api_bazhan", "bazhan", "扒站爬虫", {
-    hint: "url(要扒取的网站)；返回 downloadurl 打包下载地址。请遵守目标站 robots 协议",
   }),
 
   // ---- ALAPI（POST + Token；短视频那条是会员接口，名称里已标注）----
@@ -1721,6 +1770,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "source",
         label: "图片来源",
         kind: "text",
+        picker: "open",
         placeholder: "~/Desktop/a.png 或 https://example.com/a.jpg",
         hint: "本地路径或 http(s) 网址，支持 $变量与 ~",
       },
@@ -1746,7 +1796,13 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     destructive: true,
     defaults: { program: "/bin/echo", args: [], into: null },
     fields: [
-      { key: "program", label: "可执行文件", kind: "text", placeholder: "/bin/echo" },
+      {
+        key: "program",
+        label: "可执行文件",
+        kind: "text",
+        picker: "open",
+        placeholder: "/bin/echo",
+      },
       { key: "args", label: "参数（每行一个）", kind: "lines" },
       { key: "into", label: "stdout 存入变量", kind: "text" },
     ],
@@ -1783,8 +1839,22 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
           { value: "mkdir", label: "建目录" },
         ],
       },
-      { key: "from", label: "源路径", kind: "text", placeholder: "~/Downloads/a.pdf" },
-      { key: "to", label: "目标路径", kind: "text" },
+      {
+        key: "from",
+        label: "源路径",
+        kind: "text",
+        picker: "open",
+        placeholder: "~/Downloads/a.pdf",
+      },
+      {
+        key: "to",
+        label: "目标路径",
+        kind: "text",
+        picker: "save",
+        pickerName: "a.pdf",
+        placeholder: "~/Downloads/a.pdf",
+        hint: "复制 / 移动 / 重命名填新文件名；建目录填目录路径",
+      },
     ],
     summary: (d) => `${d.op ?? "?"} ${String(d.from ?? "").slice(-18)}`,
   },
@@ -1929,6 +1999,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "input",
         label: "传入输入",
         kind: "text",
+        picker: "open",
         placeholder: "文件路径或一段文本",
         hint: "走 shortcuts run -i；留空 = 不给输入",
       },
@@ -1937,6 +2008,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         label: "输出到文件",
         kind: "text",
         picker: "save",
+        pickerName: "结果.txt",
         placeholder: "~/Desktop/result.txt",
         hint: "走 shortcuts run -o；留空 = 只要标准输出",
       },
@@ -1984,6 +2056,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "scope",
         label: "限定目录",
         kind: "text",
+        picker: "dir",
         placeholder: "~/Downloads",
         hint: "留空 = 搜整台机器；支持 ~ 与 $变量",
       },
@@ -2345,9 +2418,17 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
   // ---- Mac 原生操作（拆成 7 个独立节点，action 各自锁死）----
   mac_empty_trash: macUtilPreset("mac_empty_trash", "empty_trash", "清倒废纸篓", { input: false, output: false }),
   mac_trash: macUtilPreset("mac_trash", "trash", "移入废纸篓", { input: true, output: false }),
-  mac_zip: macUtilPreset("mac_zip", "zip", "压缩成 ZIP", { input: true, output: "save" }),
+  mac_zip: macUtilPreset("mac_zip", "zip", "压缩成 ZIP", {
+    input: true,
+    output: "save",
+    pickerName: "压缩包.zip",
+  }),
   mac_unzip: macUtilPreset("mac_unzip", "unzip", "解压 ZIP", { input: true, output: "dir" }),
-  mac_tar_gz: macUtilPreset("mac_tar_gz", "tar_gz", "打包 tar.gz", { input: true, output: "save" }),
+  mac_tar_gz: macUtilPreset("mac_tar_gz", "tar_gz", "打包 tar.gz", {
+    input: true,
+    output: "save",
+    pickerName: "压缩包.tar.gz",
+  }),
   mac_untar_gz: macUtilPreset("mac_untar_gz", "untar_gz", "解包 tar.gz", { input: true, output: "dir" }),
   mac_reveal: macUtilPreset("mac_reveal", "reveal", "在 Finder 中显示", { input: true, output: false }),
 
@@ -2589,8 +2670,8 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       { key: "html", label: "按 HTML 发送", kind: "bool" },
       {
         key: "attachments",
-        label: "附件路径（每行一个）",
-        kind: "lines",
+        label: "附件",
+        kind: "paths",
         placeholder: "/Users/你/Desktop/报表.xlsx",
         hint: "支持 $变量；路径不存在会在发送前报错，不会发出去一半",
       },
@@ -2694,6 +2775,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "profile",
         label: "用户数据目录",
         kind: "text",
+        picker: "dir",
         placeholder: "留空 = 独立临时目录",
         hint: "默认用独立目录，不碰你日常浏览器的登录态",
       },
@@ -2830,7 +2912,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     label: "网页输入",
     category: "browser",
     destructive: true,
-    defaults: { selector: "", text: "" },
+    defaults: { selector: "", text: "", captcha: null },
     fields: [
       {
         key: "selector",
@@ -2844,8 +2926,16 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         kind: "textarea",
         placeholder: "支持 $变量名",
       },
+      {
+        key: "captcha",
+        label: "验证码元素（可选）",
+        kind: "text",
+        placeholder: ".sy-vercode canvas / img#captcha",
+        hint: "填了就忽略上面的文本：先截取这个元素，用「设置 → AI → 验证码模型」识别，再把结果自动填进输入框（没配模型时用 macOS 自带 OCR）",
+      },
     ],
     summary: (d) => {
+      if (d.captcha) return `${t("验证码")} ${String(d.captcha)} → ${String(d.selector)}`;
       const txt = String(d.text ?? "");
       const short = txt.length > 12 ? `${txt.slice(0, 12)}…` : txt;
       return d.selector ? `"${short}" → ${String(d.selector)}` : t("未指定选择器");
@@ -3247,6 +3337,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         label: "当前截图保存到",
         kind: "text",
         picker: "save",
+        pickerName: "当前截图.png",
         placeholder: "留空 = 临时文件",
         hint: "失败时用这张图和基线对比",
       },
@@ -3482,6 +3573,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       temperature: null,
       max_tokens: null,
       into: "ai_result",
+      extra: null,
     },
     fields: [
       {
@@ -3519,6 +3611,13 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       },
       { key: "temperature", label: "温度（留空=0.2）", kind: "number", min: 0, max: 2 },
       { key: "max_tokens", label: "输出上限 token（留空=模型默认）", kind: "number", min: 0 },
+      {
+        key: "extra",
+        label: "自定义参数（可选）",
+        kind: "json_object",
+        placeholder: "top_p",
+        hint: "一行一个参数，值支持 $变量；数字、true/false 会自动识别，复杂结构可切到「原始 JSON」",
+      },
       { key: "into", label: "结果存入变量", kind: "text" },
     ],
     summary: (d) => {
@@ -3532,7 +3631,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     label: "AI 生图",
     category: "ai",
     destructive: true,
-    defaults: { prompt: "", model: null, size: null, into: "ai_pic.png" },
+    defaults: { prompt: "", model: null, size: null, into: "ai_pic.png", extra: null },
     fields: [
       {
         key: "prompt",
@@ -3561,6 +3660,14 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         placeholder: "~/Pictures/海报/1.png",
         hint: "目录不存在会自动创建；路径存进变量供下游节点使用",
         picker: "save",
+        pickerName: "图片.png",
+      },
+      {
+        key: "extra",
+        label: "自定义参数（可选）",
+        kind: "json_object",
+        placeholder: "seed",
+        hint: "一行一个参数，值支持 $变量；数字、true/false 会自动识别，复杂结构可切到「原始 JSON」",
       },
     ],
     summary: (d) => {
@@ -3581,6 +3688,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       size: null,
       poll_secs: 600,
       into: "ai_clip.mp4",
+      extra: null,
     },
     fields: [
       {
@@ -3607,9 +3715,20 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
       },
       {
         key: "size",
-        label: "尺寸",
-        kind: "text",
-        placeholder: "1080x1080 / 720x1280（留空 = 端点默认）",
+        label: "分辨率",
+        kind: "select",
+        options: [
+          { value: "", label: "留空 = 端点默认" },
+          { value: "480p", label: "480p（按端点默认比例）" },
+          { value: "720p", label: "720p（按端点默认比例）" },
+          { value: "1080p", label: "1080p（按端点默认比例）" },
+          { value: "1280x720", label: "1280×720（16:9 · 720p 横屏）" },
+          { value: "720x1280", label: "720×1280（9:16 · 720p 竖屏）" },
+          { value: "1920x1080", label: "1920×1080（16:9 · 1080p 横屏）" },
+          { value: "1080x1920", label: "1080×1920（9:16 · 1080p 竖屏）" },
+          { value: "1024x1024", label: "1024×1024（1:1 · 方形）" },
+        ],
+        hint: "有的端点收像素尺寸（1280x720），有的只收清晰度（720p），按端点的文档选；被拒就先换回「留空」看默认出什么",
       },
       {
         key: "poll_secs",
@@ -3625,6 +3744,14 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         placeholder: "~/Movies/AI/1.mp4",
         hint: "目录不存在会自动创建；路径存进变量供下游节点使用",
         picker: "save",
+        pickerName: "视频.mp4",
+      },
+      {
+        key: "extra",
+        label: "自定义参数（可选）",
+        kind: "json_object",
+        placeholder: "parameters",
+        hint: "一行一个参数，值支持 $变量；百炼的可选参数放 parameters（值填 {\"prompt_extend\": false}）。数字、true/false 会自动识别",
       },
     ],
     summary: (d) => {
@@ -4155,6 +4282,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "image",
         label: "图片路径",
         kind: "text",
+        picker: "open",
         placeholder: "留空 = 现截一张全屏",
         hint: "支持 $变量；填了就分析这张图，不再截屏",
       },
@@ -4168,7 +4296,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         key: "into",
         label: "结果存入变量",
         kind: "text",
-        hint: "found / x / y / text，如 $vision.x",
+        hint: "found / x / y / text，x 和 y 是屏幕点（和点击日志一致），如 $vision.x",
       },
       {
         key: "model",
@@ -4204,7 +4332,7 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
     label: "插件调用",
     category: "ext",
     destructive: true,
-    defaults: { server: "", tool: "", args: "{}", into: "result" },
+    defaults: { server: "", tool: "", args: "{}", into: "result", save_to: null },
     fields: [
       // 不单独选「插件」：插件本身不该出现在节点参数里。
       // 左侧「已安装插件」里每个工具一行，拖出来就自带 server；
@@ -4227,6 +4355,15 @@ export const NODE_SPECS: Record<string, NodeSpec> = {
         label: "结果存入变量",
         kind: "text",
         hint: "结果是 JSON 时可用 $变量.字段 取值",
+      },
+      {
+        key: "save_to",
+        label: "结果保存到（可选）",
+        kind: "text",
+        picker: "save",
+        pickerName: "转换结果.md",
+        placeholder: "留空 = 只存进变量",
+        hint: "把工具返回的文本写到这个文件（markitdown 这类转换工具用）；目录会自动创建",
       },
     ],
     summary: (d) => {

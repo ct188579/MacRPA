@@ -3768,6 +3768,10 @@ body.node-dragging {
   display: block;
   object-fit: contain;
   filter: drop-shadow(0 1px 1px rgba(16, 24, 40, 0.2));
+  /* 图片别当拖拽源：按下图标就起原生图片拖拽，pointerup 会被吞掉 */
+  -webkit-user-drag: none;
+  user-select: none;
+  pointer-events: none;
 }
 
 /* AI小助手抽屉 */

@@ -689,13 +689,14 @@ const AI_PROVIDERS = [
  * 2. 单独一个「清除」按钮，因为"留空保存"的语义是"保持不变"，不是"删掉"；
  * 3. 「测试连接」当场验一次，别等跑到流程第 12 步才发现 Key 是错的。
  */
-type ModelTab = "chat" | "image" | "video" | "embed";
+type ModelTab = "chat" | "image" | "video" | "embed" | "ocr";
 
 const MODEL_TABS: { key: ModelTab; label: string }[] = [
   { key: "chat", label: "对话模型" },
   { key: "image", label: "生图模型" },
   { key: "video", label: "视频模型" },
   { key: "embed", label: "向量模型" },
+  { key: "ocr", label: "验证码模型" },
 ];
 
 /** 生图 / 视频 / 向量三档各自的草稿。key 留空 = 不修改 */
@@ -705,10 +706,11 @@ interface EpDraft {
   key: string;
 }
 
-const blankEps = (): Record<"image" | "video" | "embed", EpDraft> => ({
+const blankEps = (): Record<"image" | "video" | "embed" | "ocr", EpDraft> => ({
   image: { baseUrl: "", model: "", key: "" },
   video: { baseUrl: "", model: "", key: "" },
   embed: { baseUrl: "", model: "", key: "" },
+  ocr: { baseUrl: "", model: "", key: "" },
 });
 
 function AiCard() {
@@ -719,7 +721,7 @@ function AiCard() {
   const [model, setModel] = useState("");
   const [timeout, setTimeoutSecs] = useState("");
   const [keyInput, setKeyInput] = useState("");
-  const [eps, setEps] = useState<Record<"image" | "video" | "embed", EpDraft>>(blankEps);
+  const [eps, setEps] = useState<Record<"image" | "video" | "embed" | "ocr", EpDraft>>(blankEps);
   const [saving, setSaving] = useState(false);
   const [testing, setTesting] = useState(false);
   const [test, setTest] = useState<AiTestResult | null>(null);
@@ -731,7 +733,7 @@ function AiCard() {
     setModel(v.model);
     setTimeoutSecs(String(v.timeout_secs));
     const d = (e: EndpointView): EpDraft => ({ baseUrl: e.base_url, model: e.model, key: "" });
-    setEps({ image: d(v.image), video: d(v.video), embed: d(v.embed) });
+    setEps({ image: d(v.image), video: d(v.video), embed: d(v.embed), ocr: d(v.ocr) });
   };
 
   useEffect(() => {
@@ -762,7 +764,7 @@ function AiCard() {
   };
 
   /** 保存生图 / 视频 / 向量档。Key 输入框留空 = 保持原样（和对话档一致） */
-  const saveEp = async (kind: "image" | "video" | "embed", clearKey = false) => {
+  const saveEp = async (kind: "image" | "video" | "embed" | "ocr", clearKey = false) => {
     const d = eps[kind];
     setSaving(true);
     setErr(null);
@@ -843,7 +845,8 @@ function AiCard() {
       </CardHeader>
 
       <CardContent className="border-t border-border px-4 py-4">
-        {/* 四档模型共用一张卡：对话是主档，其余三档留空就沿用对话的配置 */}
+        {/* 五档模型共用一张卡：对话是主档，其余档留空就沿用对话的端点与 Key；
+            验证码档留空则不启用模型，验证码节点回落本机 OCR */}
         <div className="row" style={{ gap: 6, marginBottom: 12 }}>
           <ToggleGroup
             type="single"
@@ -864,7 +867,7 @@ function AiCard() {
             ))}
           </ToggleGroup>
           <div className="spacer" />
-          {tab !== "chat" && view?.[tab]?.inherit && (
+          {tab !== "chat" && tab !== "ocr" && view?.[tab]?.inherit && (
             <Badge
               variant="secondary"
               className="h-[20px] rounded-full px-2 text-[11px] font-semibold"
@@ -878,7 +881,7 @@ function AiCard() {
             限到 68ch 之后读起来才是一段话，而不是一条横贯面板的横线。 */}
         <div className="muted small prose" style={{ marginBottom: 12 }}>
           <p>
-            {t("只给「AI 节点」用。任何 OpenAI 兼容端点都行（OpenAI、DeepSeek、通义、Kimi、Ollama…），改端点即可切换。")}
+            {t("只给「AI 节点」和「验证码识别」用。任何 OpenAI 兼容端点都行（OpenAI、DeepSeek、通义、Kimi、Ollama…），改端点即可切换。")}
           </p>
           <p>
             <strong>{t("Key 只存本机")}</strong>
@@ -975,14 +978,18 @@ function AiCard() {
                       setEps((s) => ({ ...s, [tab]: { ...s[tab], baseUrl: e.target.value } }))
                     }
                   />
-                  <span className="field-hint">{t("留空 = 沿用对话模型的端点")}</span>
+                  <span className="field-hint">
+                    {tab === "video"
+                      ? t("视频接口路径各家不同，直接填完整地址（OpenAI 兼容 …/videos；百炼 …/video-synthesis）。留空会沿用对话端点，通常不能用于视频")
+                      : t("留空 = 沿用对话模型的端点")}
+                  </span>
                 </label>
                 <label className="field" style={{ flex: "0 1 200px", minWidth: 0 }}>
                   <span className="field-label">{t("模型")}</span>
                   <Input
                     className="font-mono"
                     value={d.model}
-                    placeholder={ep?.effective_model}
+                    placeholder={tab === "ocr" ? "gpt-4o-mini / qwen-vl-max" : ep?.effective_model}
                     onChange={(e) =>
                       setEps((s) => ({ ...s, [tab]: { ...s[tab], model: e.target.value } }))
                     }
@@ -990,6 +997,8 @@ function AiCard() {
                   <span className="field-hint">
                     {tab === "embed"
                       ? t("留空 = text-embedding-3-small；向量接口不通时知识库会自动按关键词匹配")
+                      : tab === "ocr"
+                      ? t("必须填支持图片输入的模型；留空 = 不调用模型，用 macOS 自带 OCR")
                       : t("留空 = 沿用对话模型的模型名")}
                   </span>
                 </label>
@@ -1037,7 +1046,7 @@ function AiCard() {
                 {t("也可以不填，改用环境变量")} <span className="font-mono">OPENAI_API_KEY</span>。
               </>
             ) : (
-              t("三档共用对话 Key 时什么都不用填；要用不同账号才需要单独配")
+              t("各档默认共用对话 Key；要用不同账号才需要单独配")
             )}
           </span>
         </label>

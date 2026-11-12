@@ -235,7 +235,6 @@ fn sample_params(key: &str) -> Vec<String> {
         "picsum" => &["width=64", "height=64"],
         "ping" => &["url=https://www.baidu.com"],
         "mgc" => &["msg=这是一句正常的话"],
-        "bazhan" => &["url=https://example.com"],
         _ => &[],
     };
     list.iter().map(|s| s.to_string()).collect()

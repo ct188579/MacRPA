@@ -159,6 +159,9 @@ pub struct ChatRequest<'a> {
     /// 随本轮消息一起发的图片（`data:image/png;base64,...`）。
     /// 只挂在**当前这条** user 消息上：历史轮里的图片不重传，省 token。
     pub images: Vec<String>,
+    /// 节点里填的自定义参数（已解析成 JSON 对象），会被深合并进请求体。
+    /// 各家厂商的可选字段（seed / top_p / thinking / watermark…）靠它透传。
+    pub extra: Option<Json>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -226,7 +229,33 @@ pub fn build_payload(cfg: &AiConfig, req: &ChatRequest) -> Json {
         // 而 RPA 场景要的是"能解析"，字段对不对得上由提示词负责。
         body["response_format"] = json!({ "type": "json_object" });
     }
+    apply_extra(&mut body, req.extra.as_ref());
     body
+}
+
+/// 把节点里的自定义参数深合并进请求体。
+///
+/// 只处理对象：数组/标量直接覆盖，嵌套对象逐层合并，这样
+/// `{"response_format":{"type":"json_object"}}` 这类写法不会把整个字段冲掉。
+fn apply_extra(body: &mut Json, extra: Option<&Json>) {
+    if let Some(e) = extra {
+        merge_json(body, e);
+    }
+}
+
+fn merge_json(dst: &mut Json, src: &Json) {
+    let (Some(d), Some(s)) = (dst.as_object_mut(), src.as_object()) else {
+        *dst = src.clone();
+        return;
+    };
+    for (k, v) in s {
+        match d.get_mut(k) {
+            Some(slot) if slot.is_object() && v.is_object() => merge_json(slot, v),
+            _ => {
+                d.insert(k.clone(), v.clone());
+            }
+        }
+    }
 }
 
 /// 解析响应体。纯函数，可单测。
@@ -656,13 +685,19 @@ where
 
 // ---------------------------------------------------------------- 看图（多模态）
 
-/// 看图用的系统提示：把模型钉在"只输出 JSON、坐标是图片像素"上。
+/// 看图用的系统提示：把模型钉在"只输出 JSON、坐标是相对比例"上。
 ///
 /// 不写成用户可编辑的提示词是有意的——返回格式一旦漂移，节点就解析不出坐标，
 /// 而用户很难自己发现"模型这次多写了一句客套话"。用户只负责说清要找什么。
+///
+/// 坐标用 **0–1 的相对比例**而不是像素：各家的多模态接口会按自己的规则把
+/// 图片缩到 768 / 2048 之内再喂给模型，模型报的是"它看到的那张图"的像素，
+/// 跟本地 PNG 的像素对不上，除以屏幕缩放比就会点到偏的地方（实测 2x 屏上
+/// 会差一倍）。比例不受任何缩放影响，换算成屏幕点时只需乘逻辑尺寸。
 pub const VISION_SYSTEM: &str = r#"你是一个界面定位器。用户给你一张截图和一句要求，你只输出一个 JSON 对象，不要任何解释。
-字段：{"found": true|false, "x": 数字, "y": 数字, "text": "命中的元素上的文字"}
-- x / y 是**图片像素坐标**（左上角为 0,0），指向元素中心点。
+字段：{"found": true|false, "x": 0.0, "y": 0.0, "text": "命中的元素上的文字"}
+- x / y 是**相对坐标**（0 到 1 之间的小数，左上角为 0,0）：x = 元素中心横坐标 / 图片宽度，y = 元素中心纵坐标 / 图片高度。
+- 不要给像素值，不要超过 1。
 - 找不到就返回 {"found": false, "x": 0, "y": 0, "text": ""}，不要猜。
 - 如果有多个候选，选最像的那一个，并在 text 里给出它的文字。"#;
 
@@ -687,7 +722,9 @@ pub fn build_vision_payload(
         ],
         // 定位要的是稳定，不是创意
         "temperature": 0,
-        "max_tokens": 300,
+        // 定位只需要几十个 token，但推理型视觉模型会先花一大段 reasoning，
+        // 300 经常还没轮到正文就被 length 截停。给足余量；真超了再报错。
+        "max_tokens": 900,
     })
 }
 
@@ -713,7 +750,63 @@ pub fn vision(
         "Content-Type: application/json".to_string(),
     ];
     let resp = http::request("POST", &url, Some(&body), &headers, timeout_secs.max(10))?;
-    parse_reply(&resp.body)
+    parse_reply(&resp.body).map_err(|e| {
+        // 空正文 + finish_reason=length：多半是推理型模型把额度花在 reasoning 上，
+        // 正文还没开始就被截停。别让用户对着"max_tokens"瞎猜。
+        if e.to_string().contains(ERR_TRUNCATED) {
+            CoreError::Other(format!(
+                "{e}。看图模型如果带 reasoning（DeepSeek-R1 / Qwen 思考模式等），\
+                 思考内容也算 max_tokens；换一个非推理的视觉模型（gpt-4o-mini / qwen-vl-max / glm-4v），\
+                 或在端点侧关闭 reasoning 再试"
+            ))
+        } else {
+            e
+        }
+    })
+}
+
+/// 验证码 OCR 的系统提示词。
+///
+/// 和 [`vision`] 的"找元素"提示词分开：那条要求模型回坐标/描述，
+/// 对验证码只会多输出一堆解释。这里只要字符本身，方便直接塞进输入框。
+const CAPTCHA_SYSTEM: &str = "你是验证码 OCR。只输出图片中的验证码字符本身：\
+不要解释、不要标点、不要空格、不要引号、不要前缀。认不出就输出空字符串。";
+
+/// 用支持图片输入的对话模型识别验证码，返回原始文本（清洗由调用方做）。
+///
+/// `image_data_url` 是 `data:image/png;base64,...`。模型必须支持
+/// OpenAI 的 `image_url` 消息格式（gpt-4o-mini / qwen-vl / glm-4v 等）。
+pub fn captcha_text(
+    cfg: &AiConfig,
+    image_data_url: &str,
+    timeout_secs: u64,
+) -> CoreResult<String> {
+    let key = cfg.require_key()?;
+    let url = cfg.endpoint();
+    if !(url.starts_with("http://") || url.starts_with("https://")) {
+        return Err(CoreError::Other(format!(
+            "AI 端点必须以 http:// 或 https:// 开头：{url}"
+        )));
+    }
+    let payload = json!({
+        "model": cfg.model,
+        "messages": [
+            { "role": "system", "content": CAPTCHA_SYSTEM },
+            { "role": "user", "content": [
+                { "type": "text", "text": "识别这张验证码" },
+                { "type": "image_url", "image_url": { "url": image_data_url } }
+            ]}
+        ],
+        "temperature": 0,
+        "max_tokens": 60,
+    });
+    let body = serde_json::to_string(&payload)?;
+    let headers = vec![
+        format!("Authorization: Bearer {key}"),
+        "Content-Type: application/json".to_string(),
+    ];
+    let resp = http::request("POST", &url, Some(&body), &headers, timeout_secs.max(10))?;
+    Ok(parse_reply(&resp.body)?.text)
 }
 
 /// 把图片文件读成 data URL。
@@ -758,6 +851,8 @@ pub struct ImageRequest<'a> {
     pub model: Option<&'a str>,
     /// 如 `1024x1024`；None = 端点默认
     pub size: Option<&'a str>,
+    /// 节点里填的自定义参数，深合并进请求体
+    pub extra: Option<Json>,
 }
 
 #[derive(Debug)]
@@ -794,6 +889,7 @@ pub fn build_image_payload(model: &str, req: &ImageRequest) -> Json {
     if let Some(size) = req.size.map(str::trim).filter(|s| !s.is_empty()) {
         body["size"] = json!(size);
     }
+    apply_extra(&mut body, req.extra.as_ref());
     body
 }
 
@@ -996,6 +1092,8 @@ pub struct VideoRequest<'a> {
     pub size: Option<&'a str>,
     /// 轮询上限秒
     pub poll_secs: u64,
+    /// 节点里填的自定义参数，深合并进请求体
+    pub extra: Option<Json>,
 }
 
 #[derive(Debug)]
@@ -1022,6 +1120,57 @@ pub fn build_video_payload(model: &str, req: &VideoRequest) -> Json {
     if let Some(size) = req.size.map(str::trim).filter(|s| !s.is_empty()) {
         body["size"] = json!(size);
     }
+    apply_extra(&mut body, req.extra.as_ref());
+    body
+}
+
+/// 是否是 DashScope（阿里云百炼 / 万相）原生的异步任务接口。
+///
+/// 这类端点用户填的就是完整提交地址（`/api/v1/services/aigc/video-generation/video-synthesis`），
+/// 不能按 OpenAI 那样再拼 `/videos`，否则 404。
+pub fn is_dashscope_video(base: &str) -> bool {
+    base.contains("/services/aigc/")
+}
+
+/// 视频提交地址：用户在设置里填什么就用什么，不再自动拼 `/videos`。
+///
+/// 不同厂商的视频接口路径完全不一样（OpenAI 是 `…/videos`，百炼是
+/// `…/video-synthesis`），猜不出来，不如让用户直接填完整地址。
+pub fn video_submit_url(cfg_endpoint: &str) -> String {
+    cfg_endpoint.trim().trim_end_matches('/').to_string()
+}
+
+/// DashScope 的轮询地址固定是 `{host}/api/v1/tasks/{task_id}`，
+/// 和提交时的 `/services/aigc/...` 不是一个路径。
+pub fn dashscope_task_url(submit: &str, task_id: &str) -> String {
+    match submit.find("/api/v1/") {
+        Some(pos) => format!("{}/api/v1/tasks/{task_id}", &submit[..pos]),
+        None => format!("{}/{}", submit.trim_end_matches('/'), task_id),
+    }
+}
+
+/// DashScope 视频请求体：`input.prompt` + `parameters.size/duration`。
+///
+/// 尺寸要 `1280*720` 这种星号写法，UI 下拉里是 `1280x720`，这里转一下；
+/// `480p` / `720p` 这类清晰度写法原样透传（新版模型支持）。
+pub fn build_dashscope_video_payload(model: &str, req: &VideoRequest) -> Json {
+    let mut params = serde_json::Map::new();
+    if let Some(size) = req.size.map(str::trim).filter(|s| !s.is_empty()) {
+        params.insert("size".into(), json!(size.replace('x', "*")));
+    }
+    if let Some(d) = req.duration.filter(|d| *d > 0) {
+        params.insert("duration".into(), json!(d));
+    }
+    let mut body = json!({
+        "model": model,
+        "input": { "prompt": req.prompt },
+    });
+    if !params.is_empty() {
+        body["parameters"] = Json::Object(params);
+    }
+    // 百炼的可选参数（prompt_extend、watermark…）都在 parameters 里，
+    // 用户写 {"parameters": {...}} 时在这里逐层并进去
+    apply_extra(&mut body, req.extra.as_ref());
     body
 }
 
@@ -1054,9 +1203,19 @@ pub fn parse_video_task(raw: &str) -> CoreResult<VideoTask> {
         {
             return Err(CoreError::Other(format!("视频接口报错：{msg}")));
         }
+        // DashScope 的错误体是平铺的 {code, message}（如 AccessDenied），
+        // 不拦下来会被当成「没有任务 id」，把真正的鉴权/权限原因盖掉。
+        if let (Some(code), Some(msg)) = (
+            v.get("code").and_then(|x| x.as_str()),
+            v.get("message").and_then(|x| x.as_str()),
+        ) {
+            return Err(CoreError::Other(format!("视频接口报错（{code}）：{msg}")));
+        }
     }
 
-    let id = ["id", "task_id", "request_id"]
+    // request_id 不是任务 id：它是每次请求的追踪号，拿它去轮询只会得到 404，
+    // 把「同步返回没成片」伪装成「任务查不到」。
+    let id = ["id", "task_id"]
         .iter()
         .find_map(|k| v.get(k).and_then(|x| x.as_str()))
         .or_else(|| v.pointer("/output/task_id").and_then(|x| x.as_str()))
@@ -1068,6 +1227,7 @@ pub fn parse_video_task(raw: &str) -> CoreResult<VideoTask> {
         .find_map(|k| v.get(k).and_then(|x| x.as_str()))
         .or_else(|| v.pointer("/output/video_url").and_then(|x| x.as_str()))
         .or_else(|| v.pointer("/task_result/video_url").and_then(|x| x.as_str()))
+        .or_else(|| v.pointer("/output/results/0/url").and_then(|x| x.as_str()))
         .or_else(|| v.pointer("/data/0/url").and_then(|x| x.as_str()))
         .map(|s| s.to_string());
 
@@ -1077,7 +1237,12 @@ pub fn parse_video_task(raw: &str) -> CoreResult<VideoTask> {
         .unwrap_or("")
         .to_string();
 
-    let status = normalize_video_status(&status_raw);
+    // 同步调用（百炼独享部署）不会带状态字段，直接回最终结果：有 url 就当成已完成。
+    let status = if status_raw.is_empty() && url.is_some() {
+        "succeeded".to_string()
+    } else {
+        normalize_video_status(&status_raw)
+    };
     let error = if status == "failed" {
         v.pointer("/error/message")
             .or_else(|| v.get("message"))
@@ -1133,9 +1298,17 @@ pub fn normalize_video_status(raw: &str) -> String {
 /// 创建响应里直接带 url（部分网关同步返回）时跳过轮询，立刻下载。
 pub fn generate_video(cfg: &AiConfig, req: &VideoRequest) -> CoreResult<VideoResult> {
     let key = cfg.require_key()?;
-    let base = cfg
-        .endpoint()
-        .replace("/chat/completions", "/videos");
+    // 用户在设置里可能填的是完整任务地址（DashScope 原生），也可能是
+    // OpenAI 兼容的 `…/videos`；直接用原值，不再猜后缀。
+    let base = video_submit_url(&cfg.base_url);
+    if base.is_empty() {
+        return Err(CoreError::Other(
+            "视频模型没有配置端点：请在「设置 → AI → 视频模型」里填写视频接口的完整地址\
+             （OpenAI 兼容是 https://…/v1/videos，阿里云百炼是 https://…/api/v1/services/aigc/video-generation/video-synthesis）"
+                .to_string(),
+        ));
+    }
+    let dashscope = is_dashscope_video(&base);
     if !(base.starts_with("http://") || base.starts_with("https://")) {
         return Err(CoreError::Other(format!(
             "AI 端点必须以 http:// 或 https:// 开头：{base}"
@@ -1146,6 +1319,11 @@ pub fn generate_video(cfg: &AiConfig, req: &VideoRequest) -> CoreResult<VideoRes
         format!("Authorization: Bearer {key}"),
         "Content-Type: application/json".to_string(),
     ];
+    let async_headers = |mode: &str| {
+        let mut h = headers.clone();
+        h.push(format!("X-DashScope-Async: {mode}"));
+        h
+    };
 
     // 优先级：节点 > 环境变量（全局视频覆盖）> 设置里的视频模型 > 内置默认
     let env_model = std::env::var("MACRPA_AI_VIDEO_MODEL")
@@ -1154,14 +1332,53 @@ pub fn generate_video(cfg: &AiConfig, req: &VideoRequest) -> CoreResult<VideoRes
     let tier = env_model.as_deref().unwrap_or(&cfg.model);
     let model = pick_model(req.model, tier, DEFAULT_VIDEO_MODEL);
     // 1) 提交
-    let payload = serde_json::to_string(&build_video_payload(model, req))?;
-    let resp = http::request(
-        "POST",
-        &base,
-        Some(&payload),
-        &headers,
-        cfg.timeout_secs.max(60),
-    )?;
+    let payload = if dashscope {
+        serde_json::to_string(&build_dashscope_video_payload(model, req))?
+    } else {
+        serde_json::to_string(&build_video_payload(model, req))?
+    };
+    // 视频接口的调用方式各家不同，先按异步提交（官方 curl 示例都是 enable）：
+    // - 公共端点 / 大部分独享部署：异步创建任务，再轮询
+    // - 少数「标准版」部署只支持同步：会 403「does not support asynchronous calls」
+    //   这时自动改用 X-DashScope-Async: disable，一次请求等到出片
+    let resp = if dashscope {
+        match http::request(
+            "POST",
+            &base,
+            Some(&payload),
+            &async_headers("enable"),
+            cfg.timeout_secs.max(60),
+        ) {
+            Ok(r) => r,
+            Err(e) if e.to_string().contains("does not support asynchronous calls") => {
+                let sync_timeout = cfg.timeout_secs.max(req.poll_secs.max(300));
+                match http::request(
+                    "POST",
+                    &base,
+                    Some(&payload),
+                    &async_headers("disable"),
+                    sync_timeout,
+                ) {
+                    Ok(r) => r,
+                    Err(e2) if e2.to_string().contains("does not support synchronous calls") => {
+                        return Err(CoreError::Other(format!(
+                            "视频接口既拒绝异步也拒绝同步。请检查：① 部署类型（标准版仅支持同步，API 版仅支持异步）；② 模型名是否填的是该部署的 deployed_model；③ API Key 是否属于部署所在的业务空间。异步错误：{e}；同步错误：{e2}"
+                        )));
+                    }
+                    Err(e2) => return Err(e2),
+                }
+            }
+            Err(e) => return Err(e),
+        }
+    } else {
+        http::request(
+            "POST",
+            &base,
+            Some(&payload),
+            &headers,
+            cfg.timeout_secs.max(60),
+        )?
+    };
     let mut task = parse_video_task(&resp.body)?;
     if task.id.is_empty() && task.status != "succeeded" {
         return Err(CoreError::Other(format!(
@@ -1175,6 +1392,8 @@ pub fn generate_video(cfg: &AiConfig, req: &VideoRequest) -> CoreResult<VideoRes
     // 2) 轮询（创建响应已带 url 就跳过）
     let poll_url = if task.id.is_empty() {
         base.clone()
+    } else if dashscope {
+        dashscope_task_url(&base, &task.id)
     } else {
         format!("{base}/{}", task.id)
     };
@@ -1305,6 +1524,7 @@ mod tests {
             temperature: None,
             max_tokens: None,
             images: Vec::new(),
+            extra: None,
         }
     }
 
@@ -1454,7 +1674,7 @@ mod tests {
 
     #[test]
     fn image_payload_uses_defaults_and_size() {
-        let mut r = ImageRequest { prompt: "一只猫", model: None, size: None };
+        let mut r = ImageRequest { prompt: "一只猫", model: None, size: None, extra: None };
         let p = build_image_payload(DEFAULT_IMAGE_MODEL, &r);
         assert_eq!(p["model"], DEFAULT_IMAGE_MODEL);
         assert_eq!(p["n"], 1);
@@ -1565,6 +1785,7 @@ mod tests {
             duration: None,
             size: None,
             poll_secs: 30,
+            extra: None,
         }
     }
 
@@ -1584,6 +1805,36 @@ mod tests {
         assert_eq!(p["model"], DEFAULT_VIDEO_MODEL);
         assert_eq!(p["seconds"], 5);
         assert_eq!(p["size"], "1080x1080");
+    }
+
+    #[test]
+    fn video_submit_url_handles_dashscope_and_openai() {
+        let ds = "https://ws-iglsxr0maso0vgb1.cn-beijing.maas.aliyuncs.com/api/v1/services/aigc/video-generation/video-synthesis";
+        // 原样使用用户填的完整地址，聊天后缀不会再被替换成 /videos
+        assert_eq!(video_submit_url(ds), ds);
+        assert_eq!(
+            dashscope_task_url(ds, "t1"),
+            "https://ws-iglsxr0maso0vgb1.cn-beijing.maas.aliyuncs.com/api/v1/tasks/t1"
+        );
+        assert_eq!(
+            video_submit_url("https://api.openai.com/v1/videos"),
+            "https://api.openai.com/v1/videos"
+        );
+    }
+
+    #[test]
+    fn dashscope_video_payload_uses_input_and_parameters() {
+        let mut r = vreq("一只猫在奔跑");
+        r.duration = Some(5);
+        r.size = Some("1280x720");
+        let p = build_dashscope_video_payload("wan2.2-t2v-plus", &r);
+        assert_eq!(p["model"], "wan2.2-t2v-plus");
+        assert_eq!(p["input"]["prompt"], "一只猫在奔跑");
+        assert_eq!(p["parameters"]["size"], "1280*720");
+        assert_eq!(p["parameters"]["duration"], 5);
+
+        let p = build_dashscope_video_payload("wan2.2-t2v-plus", &vreq("hi"));
+        assert!(p.get("parameters").is_none());
     }
 
     #[test]
@@ -1638,6 +1889,29 @@ mod tests {
             .unwrap_err()
             .to_string();
         assert!(err.contains("insufficient quota"), "{err}");
+    }
+
+    #[test]
+    fn sync_video_response_without_status_is_succeeded() {
+        // 独享部署同步调用：没有 status/task_status，直接带回 video_url
+        let t = parse_video_task(
+            r#"{"request_id":"r1","output":{"video_url":"https://x.dev/v.mp4"}}"#,
+        )
+        .unwrap();
+        assert_eq!(t.status, "succeeded");
+        assert!(t.id.is_empty(), "request_id 不能当任务 id");
+        assert_eq!(t.url.as_deref(), Some("https://x.dev/v.mp4"));
+    }
+
+    #[test]
+    fn dashscope_access_denied_surfaces_code_and_message() {
+        let err = parse_video_task(
+            r#"{"code":"AccessDenied","message":"current user api does not support asynchronous calls","request_id":"r1"}"#,
+        )
+        .unwrap_err()
+        .to_string();
+        assert!(err.contains("AccessDenied"), "{err}");
+        assert!(err.contains("does not support asynchronous calls"), "{err}");
     }
 
     /// 端到端：本地假端点模拟「创建 → 轮询 pending → 成功带 url → 下载二进制」。
@@ -1733,6 +2007,96 @@ mod tests {
         assert_eq!(r.bytes, vec![0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0xFF]);
         assert_eq!(r.model, "v-model");
         assert!(r.waited_secs >= 5, "中间轮询过一次，至少等了一轮");
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn video_falls_back_to_sync_when_deployment_rejects_async() {
+        use std::io::{BufRead, BufReader, Read, Write};
+        use std::net::TcpListener;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+
+        let server = std::thread::spawn(move || {
+            let read = |stream: &mut std::net::TcpStream| -> String {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut headers = String::new();
+                let mut content_len = 0usize;
+                let mut line = String::new();
+                loop {
+                    line.clear();
+                    reader.read_line(&mut line).unwrap();
+                    let l = line.trim_end().to_string();
+                    if l.is_empty() {
+                        break;
+                    }
+                    if let Some(v) = l.to_lowercase().strip_prefix("content-length: ") {
+                        content_len = v.trim().parse().unwrap_or(0);
+                    }
+                    headers.push_str(&l);
+                    headers.push('\n');
+                }
+                let mut body = vec![0u8; content_len];
+                if content_len > 0 {
+                    reader.read_exact(&mut body).unwrap();
+                }
+                headers
+            };
+            let reply = |stream: &mut std::net::TcpStream, code: &str, body: &str| {
+                let resp = format!(
+                    "HTTP/1.1 {code}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                    body.len()
+                );
+                stream.write_all(resp.as_bytes()).unwrap();
+            };
+
+            // 1) 异步被拒：该部署只支持同步
+            let (mut stream, _) = listener.accept().unwrap();
+            let headers = read(&mut stream);
+            assert!(
+                headers.to_lowercase().contains("x-dashscope-async: enable"),
+                "第一次应带异步头：{headers}"
+            );
+            reply(
+                &mut stream,
+                "403 Forbidden",
+                r#"{"code":"AccessDenied","message":"current user api does not support asynchronous calls","request_id":"r0"}"#,
+            );
+
+            // 2) 自动改同步后成功，直接带回 video_url
+            let (mut stream, _) = listener.accept().unwrap();
+            let headers = read(&mut stream);
+            assert!(
+                headers.to_lowercase().contains("x-dashscope-async: disable"),
+                "回退时应带同步头：{headers}"
+            );
+            let body =
+                format!(r#"{{"request_id":"r1","output":{{"video_url":"http://127.0.0.1:{port}/out.mp4"}}}}"#);
+            reply(&mut stream, "200 OK", &body);
+
+            // 3) 下载成片
+            let (mut stream, _) = listener.accept().unwrap();
+            read(&mut stream);
+            let bytes: Vec<u8> = vec![0x00, 0x01, 0x02];
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: video/mp4\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                bytes.len()
+            );
+            stream.write_all(resp.as_bytes()).unwrap();
+            stream.write_all(&bytes).unwrap();
+        });
+
+        let cfg = AiConfig {
+            base_url: format!(
+                "http://127.0.0.1:{port}/api/v1/services/aigc/video-generation/video-synthesis"
+            ),
+            model: "deployed-model".into(),
+            api_key: Some("sk".into()),
+            timeout_secs: 5,
+        };
+        let r = generate_video(&cfg, &vreq("一只猫")).expect("应自动回退到同步调用");
+        assert_eq!(r.bytes, vec![0x00, 0x01, 0x02]);
         server.join().unwrap();
     }
 
