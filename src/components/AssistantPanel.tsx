@@ -13,7 +13,14 @@
  * 变成贴住窗口右侧的整高侧栏——写长需求、看生成结果时更好读。
  */
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ClipboardEvent,
+} from "react";
 import { motion } from "motion/react";
 import Icon, { type IconName } from "./Icon";
 import { Button } from "@/components/ui/button";
@@ -24,10 +31,19 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import brandIcon from "../assets/brand-icon.png";
 import Markdown from "./Markdown";
 import { t } from "../lib/i18n";
 import { api, errText } from "../lib/api";
+import { isTauri } from "../lib/mock";
 import { unwrapReply, claimsBuiltFlow, stripThinkTags } from "../lib/reply";
 import type {
   AssistantAction,
@@ -176,6 +192,7 @@ export default function AssistantPanel({
   onClose,
   onOpenFlow,
   anchor,
+  page = false,
 }: {
   onClose: () => void;
   onOpenFlow: (id: string) => void;
@@ -187,6 +204,8 @@ export default function AssistantPanel({
    * 传 null 表示还没量到（首帧），退回原来的右下角。
    */
   anchor?: { x: number; y: number; w: number; h: number } | null;
+  /** 作为导航里的 RPABot 整页渲染（不悬浮、不贴窗口边），对话逻辑完全共用 */
+  page?: boolean;
 }) {
   const [sessions, setSessions] = useState<Session[]>(() => {
     const list = loadSessions();
@@ -218,9 +237,25 @@ export default function AssistantPanel({
   const [modelId, setModelId] = useState<string>(
     () => localStorage.getItem(MODEL_KEY) ?? ""
   );
+  /** 等待确认删除的历史会话；null = 没有待确认的删除 */
+  const [pendingDelete, setPendingDelete] = useState<{ id: string; title: string } | null>(
+    null
+  );
 
   const fileRef = useRef<HTMLInputElement>(null);
   const taRef = useRef<HTMLTextAreaElement>(null);
+  /**
+   * 输入法组字状态。
+   *
+   * 只信 `isComposing` 不够：WKWebView（打包版）里中文输入法按 Enter 选词时，
+   * keydown 上的 `isComposing` 经常已经是 false（compositionend 先到），
+   * 于是"打英文选词"的 Enter 被当成发送。这里自己记一遍：
+   * - compositionstart/end 维护一个 ref（键盘松开后仍可能是组字中）；
+   * - 再加 60ms 宽限：Chromium 是 compositionend → keydown 的顺序，
+   *   只靠 ref 会漏掉这一次选词。
+   */
+  const composingRef = useRef(false);
+  const composeEndAt = useRef(0);
   const [expanded, setExpanded] = useState(false);
   // 放大 / 还原的目标几何要按窗口实时量：写死 600px 时，小窗口会撑出屏，
   // 大窗口又变成一条窄缝。resize 时跟着更新，动画端点才不会跳。
@@ -257,11 +292,15 @@ export default function AssistantPanel({
   }, [modelId]);
 
   // 输入框随内容长高，封顶 5 行。textarea 不会自己长，需要每次改完手量。
+  // 空输入时清掉内联高度，交给 CSS 的 min-height：否则 scrollHeight 会把
+  // 占位提示折行后的行数也算进去，窄窗口下胶囊会被撑成三行高的方块。
   useEffect(() => {
     const el = taRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 108)}px`;
+    el.style.height = input.trim()
+      ? `${Math.min(el.scrollHeight, 108)}px`
+      : "";
   }, [input]);
 
   /** 页头与底部展示的当前模型：选中的预设优先，否则对话档 */
@@ -403,6 +442,26 @@ export default function AssistantPanel({
     el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
   };
 
+  /**
+   * 强行让 WebKit 重绘一遍消息区。
+   *
+   * 打包版跑在 WKWebView 上：抽屉的 width / height 是用内联样式逐帧改的，
+   * 动画结束后内层这个 overflow-y:auto 的滚动区经常还是旧画面——第一次放大时
+   * 表现就是「整片空白，随手滚一下就全出来了」。Chromium 没有这个问题。
+   * 用 1px 的来回滚动触发一次真正的滚动事件，WebKit 才会重新栅格化。
+   * 幅度 1px，肉眼不可见，也不会把 pinnedRef 判成"用户翻上去了"（有 24px 容差）。
+   */
+  const nudgeRepaint = () => {
+    const el = listRef.current;
+    if (!el) return;
+    if (pinnedRef.current) pinToBottom(false);
+    const max = el.scrollHeight - el.clientHeight;
+    if (max <= 0) return;
+    const y = el.scrollTop;
+    el.scrollTop = y < max ? y + 1 : y - 1;
+    el.scrollTop = y;
+  };
+
   const onListScroll = () => {
     const el = listRef.current;
     if (!el) return;
@@ -437,6 +496,13 @@ export default function AssistantPanel({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  // 放大 / 还原切换的那一帧先补一次：动画期间 WebKit 可能一直拿着旧画面，
+  // 等它的弹簧播完（onAnimationComplete）才补，用户会先看到一片空白。
+  useLayoutEffect(() => {
+    const raf = requestAnimationFrame(() => nudgeRepaint());
+    return () => cancelAnimationFrame(raf);
+  }, [expanded]);
 
   /** 改当前会话（所有消息/历史更新都走这里，避免各写一份状态） */
   const patchCurrent = (fn: (s: Session) => Session) =>
@@ -533,6 +599,13 @@ export default function AssistantPanel({
         setActiveId(s.id);
       }
     }
+  };
+
+  /** 删除前先确认：历史会话删掉就找不回来了 */
+  const askRemoveSession = (id: string) => {
+    if (busy) return;
+    const s = sessions.find((x) => x.id === id);
+    setPendingDelete({ id, title: s?.title || t("新对话") });
   };
 
   /** 流式增量写入当前那条占位消息 */
@@ -790,12 +863,195 @@ export default function AssistantPanel({
     [sessions]
   );
 
+  /** 右侧历史栏：按"今天 / 昨天 / 7 天 / 30 天 / 更早"分组，和主流聊天产品一致 */
+  const sessionGroups = useMemo(() => {
+    const day = 86400000;
+    const buckets: { label: string; items: Session[] }[] = [
+      { label: t("今天"), items: [] },
+      { label: t("昨天"), items: [] },
+      { label: t("7 天内"), items: [] },
+      { label: t("30 天内"), items: [] },
+      { label: t("更早"), items: [] },
+    ];
+    for (const s of sortedSessions) {
+      const days = Math.floor((Date.now() - s.at) / day);
+      const idx = days <= 0 ? 0 : days === 1 ? 1 : days < 7 ? 2 : days < 30 ? 3 : 4;
+      buckets[idx].items.push(s);
+    }
+    return buckets.filter((b) => b.items.length > 0);
+  }, [sortedSessions]);
+
+  /**
+   * 语音输入。
+   *
+   * 桌面端走系统 Speech.framework（WKWebView 没有 Web Speech API），
+   * 浏览器预览里退回 Web Speech API。两边的回调最终都写进输入框：
+   * 识别器每次都返回整句，所以开录前的文字要留一份底稿拼回去。
+   */
+  const [listening, setListening] = useState(false);
+  const recogRef = useRef<{ stop: () => void } | null>(null);
+  const voiceBase = useRef("");
+
+  const toggleVoice = () => {
+    if (isTauri()) {
+      if (listening) {
+        setListening(false);
+        void api.speechStop().catch(() => {});
+        return;
+      }
+      voiceBase.current = input.trim() ? `${input.trim()} ` : "";
+      setErr(null);
+      setListening(true);
+      void api.speechStart().catch((e) => {
+        setListening(false);
+        setErr(errText(e));
+      });
+      return;
+    }
+
+    const w = window as unknown as Record<string, unknown>;
+    const SR = (w.SpeechRecognition ?? w.webkitSpeechRecognition) as
+      | (new () => {
+          lang: string;
+          interimResults: boolean;
+          continuous: boolean;
+          start: () => void;
+          stop: () => void;
+          onresult: ((e: unknown) => void) | null;
+          onend: (() => void) | null;
+          onerror: (() => void) | null;
+        })
+      | undefined;
+    if (!SR) {
+      setErr(t("当前环境不支持语音输入，可以直接打字"));
+      return;
+    }
+    if (listening) {
+      recogRef.current?.stop();
+      return;
+    }
+    const rec = new SR();
+    rec.lang = navigator.language || "zh-CN";
+    rec.interimResults = true;
+    rec.continuous = false;
+    // 语音转写每次都返回整句，只能覆盖；把开始前已输入的内容当底稿拼回去
+    const base = input.trim() ? `${input.trim()} ` : "";
+    rec.onresult = (e: unknown) => {
+      const ev = e as { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+      let text = "";
+      for (let i = 0; i < ev.results.length; i++) text += ev.results[i][0].transcript;
+      setInput(base + text);
+    };
+    rec.onend = () => setListening(false);
+    rec.onerror = () => setListening(false);
+    recogRef.current = rec;
+    setListening(true);
+    setErr(null);
+    rec.start();
+  };
+
+  // 原生识别的结果走事件通道推回来（桌面端才注册）
+  useEffect(() => {
+    if (!isTauri()) return;
+    let dead = false;
+    const offs: Array<() => void> = [];
+    void (async () => {
+      const { listen } = await import("@tauri-apps/api/event");
+      const offPartial = await listen<string>("speech://partial", (e) => {
+        if (dead) return;
+        setInput(`${voiceBase.current}${String(e.payload ?? "")}`);
+      });
+      const offEnd = await listen("speech://end", () => {
+        if (dead) return;
+        setListening(false);
+        // 识别完成 / 出错后释放麦克风，绿灯别一直亮着
+        void api.speechStop().catch(() => {});
+      });
+      const offError = await listen<string>("speech://error", (e) => {
+        if (dead) return;
+        setListening(false);
+        setErr(String(e.payload ?? "语音识别失败"));
+      });
+      if (dead) {
+        offPartial();
+        offEnd();
+        offError();
+        return;
+      }
+      offs.push(offPartial, offEnd, offError);
+    })();
+    return () => {
+      dead = true;
+      for (const off of offs) off();
+    };
+  }, []);
+
+  useEffect(
+    () => () => {
+      recogRef.current?.stop();
+      if (isTauri()) void api.speechStop().catch(() => {});
+    },
+    []
+  );
+
+  /**
+   * 模型选择器。
+   *
+   * 浮层形态放在底部状态行（用户定的位置：输入框右下角）；整页形态没有那行
+   * 状态栏，就把它挪到页头右侧——和截图里的位置一致。控件只有这一份，
+   * 两种形态各自决定挂在哪。
+   */
+  const modelPicker = (
+    // 往上弹：这行贴着窗口底边，往下弹会被裁掉。
+    // z-[80]：抽屉本体 z-70 且不透明，portal 弹层默认 z-50 会被它整个盖住——
+    // 这就是"点模型没反应"的原因。
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          className="assistant-model-chip"
+          disabled={busy}
+          title={t("本轮用哪个模型回答")}
+        >
+          {/* 滑杆图标：模型选择是"配置"，不是"魔法" */}
+          <Icon name="settings" size={10} strokeWidth={1.8} />
+          <span className="assistant-model-name">{modelLabel}</span>
+          <Icon name="chevron" size={11} className="assistant-model-chev" />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align="end"
+        side="top"
+        className="z-[80] min-w-[176px] max-w-[240px] gap-0.5 p-1"
+      >
+        {[{ id: "", name: defaultModel || t("默认模型") }, ...models].map((m) => (
+          <DropdownMenuItem
+            key={m.id || "__default"}
+            onSelect={() => setModelId(m.id)}
+            className="justify-between gap-2 rounded-[7px] px-2 py-1.5 text-[11.5px] text-[var(--ink-2)] data-[highlighted]:bg-brand-soft data-[highlighted]:text-brand-ink"
+          >
+            <span className="assistant-model-opt-name">{m.name}</span>
+            {modelId === m.id && <Icon name="check" size={12} />}
+          </DropdownMenuItem>
+        ))}
+        {models.length === 0 && (
+          <div className="assistant-model-empty tiny faint px-2 py-1.5">
+            {t("可以在设置里添加更多模型")}
+          </div>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+
   return (
     <motion.div
-      className={`assistant-drawer ${expanded ? "expanded" : ""}`}
-      initial={{ opacity: 0, y: 16, scale: 0.98 }}
-      animate={{ opacity: 1, y: 0, scale: 1, ...geometry }}
-      exit={{ opacity: 0, y: 12, scale: 0.98 }}
+      className={
+        page ? "rpabot-page" : `assistant-drawer ${expanded ? "expanded" : ""}`
+      }
+      initial={page ? false : { opacity: 0, y: 16, scale: 0.98 }}
+      animate={page ? {} : { opacity: 1, y: 0, scale: 1, ...geometry }}
+      onAnimationComplete={nudgeRepaint}
+      exit={page ? undefined : { opacity: 0, y: 12, scale: 0.98 }}
       // 几何用 spring 才有「展开」的惯性感；透明度和位移跟着 0.2s 收口，
       // 不然透明度拖到弹簧结束会显得发闷。
       transition={{
@@ -809,6 +1065,7 @@ export default function AssistantPanel({
       role="dialog"
       aria-label={t("AI小助手")}
     >
+      {!page && (
       <div className="assistant-head">
         <span className="assistant-logo">
           <img src={brandIcon} alt="" aria-hidden="true" />
@@ -869,6 +1126,7 @@ export default function AssistantPanel({
           <Icon name="x" size={13} />
         </Button>
       </div>
+      )}
 
       {showHistory && (
         <div className="assistant-history">
@@ -896,7 +1154,7 @@ export default function AssistantPanel({
                 </button>
                 <button
                   className="ah-del"
-                  onClick={() => removeSession(s.id)}
+                  onClick={() => askRemoveSession(s.id)}
                   title={t("删除这条记录")}
                   aria-label={t("删除这条记录")}
                 >
@@ -912,6 +1170,9 @@ export default function AssistantPanel({
       )}
 
       <div className="assistant-msgs" ref={listRef} onScroll={onListScroll} aria-live="polite">
+        {page && current.msgs.length > 0 && (
+          <div className="rpabot-day">{t("今天")}</div>
+        )}
         {current.msgs.map((m, i) => (
           <div key={i} className={`assistant-row ${m.role}`}>
             {m.role === "assistant" && (
@@ -1112,7 +1373,7 @@ export default function AssistantPanel({
         )}
 
         <form
-          className="assistant-composer"
+          className={`assistant-composer${page ? " rpabot-composer" : ""}`}
           onSubmit={(e) => {
             e.preventDefault();
             void send(input);
@@ -1144,26 +1405,8 @@ export default function AssistantPanel({
             </div>
           )}
 
-          <textarea
-            ref={taRef}
-            className="assistant-input"
-            rows={1}
-            placeholder={t(
-              "告诉我你想做什么…（可粘贴、拖拽或上传图片，Enter 发送，Shift + Enter 换行）"
-            )}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              // 输入法组字期间的 Enter 是选词，不能当发送
-              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                e.preventDefault();
-                void send(input);
-              }
-            }}
-            disabled={busy}
-          />
-
-          <div className="assistant-composer-bar">
+          {/* 整页形态：文件按钮在胶囊最左边 */}
+          {page && (
             <button
               type="button"
               className="assistant-attach"
@@ -1172,8 +1415,73 @@ export default function AssistantPanel({
               title={t("上传图片，或直接把截图粘到输入框")}
               aria-label={t("上传图片")}
             >
-              <Icon name="clip" size={14} strokeWidth={1.8} />
+              <Icon name="plus" size={16} strokeWidth={1.8} />
             </button>
+          )}
+
+          <textarea
+            ref={taRef}
+            className="assistant-input"
+            rows={1}
+            placeholder={t(
+              page
+                ? "告诉我你想做什么…（可粘贴图片，Enter 发送）"
+                : "告诉我你想做什么…（可粘贴、拖拽或上传图片，Enter 发送，Shift + Enter 换行）"
+            )}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={() => {
+              composingRef.current = false;
+              composeEndAt.current = Date.now();
+            }}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter" || e.shiftKey) return;
+              // 组字中的 Enter 是选词，不能当发送。
+              // 三道判断缺一不可：ref 兜住"compositionend 还没来"的情况，
+              // keyCode 229 是 WebKit 组字按键的稳定信号，60ms 宽限兜住
+              // "compositionend 先于 keydown"的浏览器（Chromium）。
+              const composing =
+                composingRef.current ||
+                e.nativeEvent.isComposing ||
+                e.keyCode === 229 ||
+                Date.now() - composeEndAt.current < 60;
+              if (composing) return;
+              e.preventDefault();
+              void send(input);
+            }}
+            disabled={busy}
+          />
+
+          <div className="assistant-composer-bar">
+            {!page && (
+              <button
+                type="button"
+                className="assistant-attach"
+                onClick={() => fileRef.current?.click()}
+                disabled={busy}
+                title={t("上传图片，或直接把截图粘到输入框")}
+                aria-label={t("上传图片")}
+              >
+                <Icon name="clip" size={14} strokeWidth={1.8} />
+              </button>
+            )}
+            {/* 整页形态的右端顺序：模型 → 语音 → 发送 */}
+            {page && modelPicker}
+            {page && (
+              <button
+                type="button"
+                className={`rpabot-mic${listening ? " listening" : ""}`}
+                onClick={toggleVoice}
+                title={t("语音输入")}
+                aria-label={t("语音输入")}
+                aria-pressed={listening}
+              >
+                <Icon name="mic" size={14} strokeWidth={1.9} />
+              </button>
+            )}
             <button
               className="assistant-send"
               type="submit"
@@ -1195,47 +1503,7 @@ export default function AssistantPanel({
                 : t("正在思考…")
               : t("小助手已就绪")}
           </span>
-          <div className="assistant-model-wrap">
-            {/* 往上弹：这行贴着窗口底边，往下弹会被裁掉。
-                z-[80]：抽屉本体 z-70 且不透明，portal 弹层默认 z-50 会被它整个盖住——
-                这就是"点模型没反应"的原因。 */}
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  className="assistant-model-chip"
-                  disabled={busy}
-                  title={t("本轮用哪个模型回答")}
-                >
-                  {/* 滑杆图标：模型选择是"配置"，不是"魔法" */}
-                  <Icon name="settings" size={10} strokeWidth={1.8} />
-                  <span className="assistant-model-name">{modelLabel}</span>
-                  <Icon name="chevron" size={11} className="assistant-model-chev" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent
-                align="end"
-                side="top"
-                className="z-[80] min-w-[176px] max-w-[240px] gap-0.5 p-1"
-              >
-                {[{ id: "", name: defaultModel || t("默认模型") }, ...models].map((m) => (
-                  <DropdownMenuItem
-                    key={m.id || "__default"}
-                    onSelect={() => setModelId(m.id)}
-                    className="justify-between gap-2 rounded-[7px] px-2 py-1.5 text-[11.5px] text-[var(--ink-2)] data-[highlighted]:bg-brand-soft data-[highlighted]:text-brand-ink"
-                  >
-                    <span className="assistant-model-opt-name">{m.name}</span>
-                    {modelId === m.id && <Icon name="check" size={12} />}
-                  </DropdownMenuItem>
-                ))}
-                {models.length === 0 && (
-                  <div className="assistant-model-empty tiny faint px-2 py-1.5">
-                    {t("可以在设置里添加更多模型")}
-                  </div>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <div className="assistant-model-wrap">{page ? null : modelPicker}</div>
         </div>
 
         <input
@@ -1251,6 +1519,93 @@ export default function AssistantPanel({
           }}
         />
       </div>
+
+      {/* 整页形态的左侧历史栏：品牌在最上，下面新对话 + 按时间分组的会话 */}
+      {page && (
+        <aside className="rpabot-side">
+          <div className="rpabot-brand">
+            <img src={brandIcon} alt="" aria-hidden="true" />
+            <span>RPABot</span>
+          </div>
+          <button
+            type="button"
+            className="rpabot-new"
+            onClick={startNew}
+            disabled={busy}
+          >
+            <Icon name="plus" size={14} strokeWidth={2} />
+            {t("新对话")}
+          </button>
+          <div className="rpabot-sessions">
+            {sessionGroups.map((g) => (
+              <div key={g.label} className="rpabot-group">
+                <div className="rpabot-group-label">{g.label}</div>
+                {g.items.map((s) => (
+                  <div
+                    key={s.id}
+                    className={`rpabot-item${s.id === current.id ? " active" : ""}`}
+                  >
+                    <button
+                      type="button"
+                      className="rpabot-item-open"
+                      onClick={() => openSession(s.id)}
+                      disabled={busy}
+                      title={s.title}
+                    >
+                      {s.title || t("新对话")}
+                    </button>
+                    {/* 悬停/键盘进入这一行时出现：平时不占视觉，避免列表被一排叉号糊住 */}
+                    <button
+                      type="button"
+                      className="rpabot-item-del"
+                      onClick={() => askRemoveSession(s.id)}
+                      disabled={busy}
+                      title={t("删除这条记录")}
+                      aria-label={t("删除这条记录")}
+                    >
+                      <Icon name="trash" size={12} strokeWidth={1.8} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            ))}
+            {sortedSessions.length === 0 && (
+              <div className="rpabot-empty">{t("还没有历史记录")}</div>
+            )}
+          </div>
+        </aside>
+      )}
+
+      {/* 删除历史会话：弹一次确认，避免误点后整段对话找不回来 */}
+      <Dialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setPendingDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-[400px]">
+          <DialogHeader>
+            <DialogTitle>{t("删除这条历史记录？")}</DialogTitle>
+            <DialogDescription className="leading-[1.7]">
+              {t("「{title}」删除后无法恢复。", { title: pendingDelete?.title ?? "" })}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="ghost" onClick={() => setPendingDelete(null)}>
+              {t("取消")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (pendingDelete) removeSession(pendingDelete.id);
+                setPendingDelete(null);
+              }}
+            >
+              {t("删除")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </motion.div>
   );
 }

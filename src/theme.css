@@ -42,6 +42,18 @@
   --brand-soft-2: #d5d8ef;
   --brand-line: #b9bee6;
 
+  /* ---- 品牌色阶完整 ramp（补齐 50–950 中缺失的档位）----
+     50=soft · 100=soft-2 · 200=line · 500=brand · 600=deep。
+     缺的是中间档（300/400，focus 环与浅底上的描边）和
+     暗端（700–950，按压态与浅底上的极深文字）。OKLCH 同色相生成，
+     亮度锚定现有六个值，视觉零跳变。 */
+  --brand-300: #7182c3;
+  --brand-400: #3d53a6;
+  --brand-700: #07084d;
+  --brand-800: #040044;
+  --brand-900: #04003d;
+  --brand-950: #040037;
+
   /* ---- 中性色：工作台灰 ---- */
   --bg: #f1f2f7;
   --panel: #ffffff;
@@ -145,6 +157,12 @@
   --color-brand-soft: var(--brand-soft);
   --color-brand-soft-2: var(--brand-soft-2);
   --color-brand-line: var(--brand-line);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
 
   /* 输入框填充色 */
   --color-field: var(--field);

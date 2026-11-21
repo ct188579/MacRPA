@@ -220,7 +220,7 @@ export const api = {
    */
   runProgress: (flowId: string) => call<RunProgress>("run_progress", { flowId }),
   /** 导出成 JSON 文件，返回落盘路径（默认 ~/Downloads/名称.macrpa.json）。 */
-  exportFlow: (id: string) => call<string>("export_flow", { id }),
+  exportFlow: (id: string, path: string) => call<string>("export_flow", { id, path }),
   /** 从 JSON 文本导入。id 撞车时后端会自动换 id 并改名，不会覆盖已有流程。 */
   importFlow: (json: string) => call<Flow>("import_flow", { json }),
 
@@ -489,6 +489,13 @@ export const api = {
   // ---- 模板库 ----
   listTemplates: () => call<TemplateMeta[]>("list_templates"),
   createFromTemplate: (id: string) => call<Flow>("create_from_template", { id }),
+  /** 把当前流程另存为模板（触发器不带走） */
+  saveFlowAsTemplate: (flowId: string, name: string, description: string) =>
+    call<TemplateMeta>("save_flow_as_template", { flowId, name, description }),
+
+  // ---- 语音输入（系统 Speech.framework）----
+  speechStart: () => call<void>("speech_start"),
+  speechStop: () => call<void>("speech_stop"),
 
   // ---- 流程工作目录（左侧「文件」页签）----
   /**

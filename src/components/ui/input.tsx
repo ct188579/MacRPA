@@ -14,8 +14,8 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         type={type}
         data-slot="input"
         className={cn(
-          "h-[30px] w-full min-w-0 rounded-md border border-transparent bg-field px-[10px] text-[13px] shadow-none transition-[color,box-shadow] outline-none selection:bg-brand/20 selection:text-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-[13px] file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-[13px] dark:bg-input/30",
-          "hover:bg-field-hover focus-visible:border-brand focus-visible:bg-background focus-visible:ring-[3px] focus-visible:ring-brand/20",
+          "h-[30px] w-full min-w-0 rounded-md border border-transparent bg-field px-[10px] text-[13px] shadow-none transition-[color,border-color,box-shadow] duration-150 ease-out outline-none selection:bg-brand/20 selection:text-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-[13px] file:font-medium file:text-foreground placeholder:text-muted-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 md:text-[13px] dark:bg-input/30",
+          "hover:bg-field-hover focus-visible:border-[var(--line-2)] focus-visible:bg-background focus-visible:ring-0",
           "aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40",
           className
         )}

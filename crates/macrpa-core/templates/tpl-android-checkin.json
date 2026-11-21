@@ -1,0 +1,77 @@
+{
+  "id": "tpl-android-checkin",
+  "name": "Android 手机签到（启动 → 点按钮 → 读结果）",
+  "version": 1,
+  "description": "用 adb 控制已连接的安卓手机：启动应用 → 按文本定位并点击「签到」→ 读回页面上的提示 → 含「成功」才推好消息。手机要先开 USB 调试并在弹窗里授权；设备序列号留空表示「唯一连接的那台」，多台同时连时填进变量。",
+  "variables": [
+    {
+      "name": "device",
+      "value": { "type": "str", "value": "" },
+      "description": "设备序列号（adb devices 查看；空 = 只有一台时自动用）"
+    },
+    {
+      "name": "package",
+      "value": { "type": "str", "value": "com.example.app" },
+      "description": "要启动的应用包名"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "launch",
+      "label": "启动应用",
+      "type": "android",
+      "action": "launch",
+      "device": "$device",
+      "package": "$package"
+    },
+    {
+      "id": "tap",
+      "label": "点「签到」",
+      "type": "android",
+      "action": "tap",
+      "device": "$device",
+      "by": "text",
+      "selector": "签到",
+      "timeout_ms": 15000
+    },
+    {
+      "id": "read",
+      "label": "读回页面提示",
+      "type": "android",
+      "action": "read_text",
+      "device": "$device",
+      "into": "tip"
+    },
+    {
+      "id": "check",
+      "label": "提示里有「成功」？",
+      "type": "condition",
+      "left": "$tip",
+      "op": "contains",
+      "right": "成功"
+    },
+    {
+      "id": "ok",
+      "label": "签到成功",
+      "type": "notify",
+      "title": "签到成功",
+      "body": "$tip"
+    },
+    {
+      "id": "bad",
+      "label": "可能没签上",
+      "type": "notify",
+      "title": "签到可能失败",
+      "body": "页面提示：$tip"
+    }
+  ],
+  "edges": [
+    { "from": "launch", "to": "tap" },
+    { "from": "tap", "to": "read" },
+    { "from": "read", "to": "check" },
+    { "from": "check", "to": "ok", "label": "true" },
+    { "from": "check", "to": "bad", "label": "false" }
+  ],
+  "entry": "launch",
+  "triggers": [{ "type": "manual" }]
+}

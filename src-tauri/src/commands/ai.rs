@@ -144,9 +144,10 @@ pub struct AiTestResult {
 #[tauri::command]
 pub async fn test_ai_connection(state: State<'_, AppState>) -> Result<AiTestResult, String> {
     let cfg = settings::ai_config(&state.data_dir);
+    let model = cfg.model.clone();
 
     let started = Instant::now();
-    let reply = tauri::async_runtime::spawn_blocking(move || {
+    let outcome = tauri::async_runtime::spawn_blocking(move || {
         ai::chat(
             &cfg,
             &ChatRequest {
@@ -164,16 +165,34 @@ pub async fn test_ai_connection(state: State<'_, AppState>) -> Result<AiTestResu
         )
     })
     .await
-    .map_err(|e| format!("测试线程异常：{e}"))?
-    .map_err(|e| e.to_string())?;
+    .map_err(|e| format!("测试线程异常：{e}"))?;
+    let latency_ms = started.elapsed().as_millis() as u64;
+
+    let reply = match outcome {
+        Ok(r) => r,
+        /*
+         * 推理模型（deepseek-flash / R1 / GLM-Z1 这类）会先把 16 token 的预算
+         * 全花在 `reasoning_content` 上，正文是空的，core 按"被截断"报错。
+         * 但这里的目的是验证 Key / 端点 / 模型名，**HTTP 200 就已经说明通了**——
+         * 把它当成失败去吓用户是错的。真实输出留给正常对话。
+         */
+        Err(e) if ai::is_truncated(&e) => {
+            return Ok(AiTestResult {
+                model,
+                latency_ms,
+                reply: "（已连通，输出预算被模型的思考过程用尽）".to_string(),
+            })
+        }
+        Err(e) => return Err(e.to_string()),
+    };
 
     Ok(AiTestResult {
         model: if reply.model.is_empty() {
-            settings::ai_config(&state.data_dir).model
+            model
         } else {
             reply.model
         },
-        latency_ms: started.elapsed().as_millis() as u64,
+        latency_ms,
         reply: reply.text.trim().to_string(),
     })
 }

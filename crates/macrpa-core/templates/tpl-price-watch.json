@@ -1,0 +1,90 @@
+{
+  "id": "tpl-price-watch",
+  "name": "网页价格监控（低于阈值才通知）",
+  "version": 1,
+  "description": "无头浏览器打开商品页，读出价格文本，用正则抠出数字，低于你设的阈值才推送——平时安静，降价才响。接上「定时任务」就是每小时自动查一次。选择器按目标站点改，价格节点支持 CSS / text= / xpath=。",
+  "variables": [
+    {
+      "name": "url",
+      "value": { "type": "str", "value": "https://example.com/product" },
+      "description": "商品页地址"
+    },
+    {
+      "name": "threshold",
+      "value": { "type": "str", "value": "100" },
+      "description": "低于这个价格才通知"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "label": "打开浏览器",
+      "type": "browser_open",
+      "headless": true,
+      "port": 9222
+    },
+    {
+      "id": "go",
+      "label": "进入商品页",
+      "type": "browser_navigate",
+      "url": "$url",
+      "timeout_ms": 20000
+    },
+    {
+      "id": "ready",
+      "label": "等价格出现",
+      "type": "browser_wait",
+      "selector": ".price",
+      "state": "visible",
+      "timeout_ms": 15000
+    },
+    {
+      "id": "read",
+      "label": "读出价格文本",
+      "type": "browser_read",
+      "selector": ".price",
+      "into": "raw"
+    },
+    {
+      "id": "grab",
+      "label": "抠出数字",
+      "type": "regex_extract",
+      "text": "$raw",
+      "pattern": "([0-9]+(?:\\.[0-9]+)?)",
+      "into": "price"
+    },
+    {
+      "id": "check",
+      "label": "低于阈值？",
+      "type": "condition",
+      "left": "$price",
+      "op": "lt",
+      "right": "$threshold"
+    },
+    {
+      "id": "warn",
+      "label": "降价了，推送",
+      "type": "notify",
+      "title": "降到 $price 了",
+      "body": "低于你设的 $threshold：$url"
+    },
+    {
+      "id": "quiet",
+      "label": "没到价位，安静",
+      "type": "notify",
+      "title": "价格未变",
+      "body": "当前 $price，阈值 $threshold"
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "go" },
+    { "from": "go", "to": "ready" },
+    { "from": "ready", "to": "read" },
+    { "from": "read", "to": "grab" },
+    { "from": "grab", "to": "check" },
+    { "from": "check", "to": "warn", "label": "true" },
+    { "from": "check", "to": "quiet", "label": "false" }
+  ],
+  "entry": "open",
+  "triggers": [{ "type": "manual" }]
+}

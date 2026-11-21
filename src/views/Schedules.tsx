@@ -78,7 +78,7 @@ function kindLabel(kind: string): string {
   return t(KIND_LABELS[kind as TriggerKind] ?? kind);
 }
 
-export default function Schedules({ onOpenFlow , onClose }: Props) {
+export default function Schedules({ onOpenFlow , onClose, inline }: Props & { inline?: boolean }) {
   const { lang } = useI18n();
   const [rows, setRows] = useState<ScheduleInfo[]>([]);
   const [flows, setFlows] = useState<FlowSummary[]>([]);
@@ -525,7 +525,11 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
 
     setBusy(`remove:${k}`);
     try {
-      if (row.installed) await api.uninstallSchedule(row.flow_id, row.index);
+      // 只要磁盘上还留着 plist 就一并清掉：没加载的任务（卸载残留 / 上次崩溃）
+      // 只删触发器会留下一份永远不会被清理的 plist 文件
+      if (row.installed || row.plist_exists) {
+        await api.uninstallSchedule(row.flow_id, row.index);
+      }
       const flow = await api.getFlow(row.flow_id);
       await api.saveFlow({
         ...flow,
@@ -545,7 +549,7 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
   };
 
   return (
-    <Sheet label={t("定时任务")} width={1060} onClose={onClose} rail={false}>
+    <Sheet label={t("定时任务")} width={1060} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("定时任务")}</h1>
         <span className="topbar-sub">{t("launchd 定时 · 热键由应用常驻监听")}</span>
@@ -1312,6 +1316,18 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
                 </CardTitle>
                 <Badge variant="secondary">{kindLabel(selRow.kind)}</Badge>
                 <div className="spacer" />
+                {/* 详情区也放一个删除：选中行之后视线都在下半屏，
+                    再回表格最右侧找"删除"很容易以为没有这个入口 */}
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="text-[var(--ink-3)] hover:bg-[var(--danger-soft)] hover:text-[var(--danger)]"
+                  disabled={busy === `remove:${keyOf(selRow)}`}
+                  onClick={() => removeTrigger(selRow)}
+                  title={t("从流程里删掉这个触发器")}
+                >
+                  {t("删除触发器")}
+                </Button>
                 <Button size="sm" variant="ghost" onClick={() => onOpenFlow(selRow.flow_id)}>
                   {t("打开流程 →")}
                 </Button>
@@ -1376,7 +1392,14 @@ export default function Schedules({ onOpenFlow , onClose }: Props) {
                   </Alert>
                 </CardContent>
               )}
-              {plist && <pre className="code-block">{plist}</pre>}
+              {plist && (
+                <CardContent className="px-4 pb-4 pt-0">
+                  <div className="faint tiny" style={{ marginBottom: 6, lineHeight: 1.65 }}>
+                    {t("launchd 配置：系统靠这份 plist 在指定时间唤醒流程，由应用自动生成，一般不需要修改。")}
+                  </div>
+                  <pre className="code-block">{plist}</pre>
+                </CardContent>
+              )}
             </Card>
           )}
 

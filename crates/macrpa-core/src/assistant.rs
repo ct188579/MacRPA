@@ -258,6 +258,16 @@ requirement 要补齐触发方式、数据来源、输出位置等细节，生�
     )
 }
 
+/// 小助手单轮的输出预算。
+///
+/// 推理模型（deepseek-flash / R1 / GLM-Z1 这类）的 `reasoning_content`
+/// **也计入 max_tokens**：同一个 2000 的预算，普通模型能说两千字，
+/// 深度思考的模型可能全花在思考上、正文一个字不剩（finish_reason=length）。
+/// 所以起步 2000，撞到截断就翻倍重来，上限 16000——不直接把起步值调高，
+/// 是因为部分端点（如 GLM-4-Flash）的输出上限只有 4095，开口就要 8000 会 400。
+const CHAT_BUDGET_MIN: u32 = 2000;
+const CHAT_BUDGET_CAP: u32 = 16000;
+
 fn chat_request<'a>(
     system: &'a str,
     history: &[ChatTurn],
@@ -293,14 +303,26 @@ pub fn chat(
     images: &[String],
 ) -> CoreResult<AssistantReply> {
     let system = chat_system_prompt(message);
-    let req = chat_request(&system, history, message, model, images);
-    let reply = ai::chat(cfg, &req)?;
-    let (text, action) = parse_assistant_reply(&reply.text);
-    Ok(AssistantReply {
-        text,
-        action,
-        usage: reply.usage,
-    })
+    let mut budget = CHAT_BUDGET_MIN;
+    loop {
+        let mut req = chat_request(&system, history, message, model, images);
+        req.max_tokens = Some(budget);
+        match ai::chat(cfg, &req) {
+            Ok(reply) => {
+                let (text, action) = parse_assistant_reply(&reply.text);
+                return Ok(AssistantReply {
+                    text,
+                    action,
+                    usage: reply.usage,
+                });
+            }
+            // 预算被思考吃光：翻倍再问一次（见 CHAT_BUDGET_MIN 的说明）
+            Err(e) if ai::is_truncated(&e) && budget < CHAT_BUDGET_CAP => {
+                budget = (budget * 2).min(CHAT_BUDGET_CAP);
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// 流式增量回调里的通道。
@@ -329,8 +351,30 @@ where
     F: FnMut(StreamKind, &str),
 {
     let system = chat_system_prompt(message);
-    let req = chat_request(&system, history, message, model, images);
+    let mut budget = CHAT_BUDGET_MIN;
+    loop {
+        let mut req = chat_request(&system, history, message, model, images);
+        req.max_tokens = Some(budget);
+        match stream_once(cfg, &req, &mut emit) {
+            // 预算被思考吃光（正文还没开始就 length）：翻倍再流一次。
+            // 上一轮已经推出去的思考内容会保留在界面上，第二轮接着补正文，
+            // 比"思考完了却什么都没说"更可接受。
+            Err(e) if ai::is_truncated(&e) && budget < CHAT_BUDGET_CAP => {
+                budget = (budget * 2).min(CHAT_BUDGET_CAP);
+            }
+            other => return other,
+        }
+    }
+}
 
+fn stream_once<F>(
+    cfg: &AiConfig,
+    req: &ChatRequest<'_>,
+    emit: &mut F,
+) -> CoreResult<AssistantReply>
+where
+    F: FnMut(StreamKind, &str),
+{
     let mut raw = String::new();
     let mut emitted_chars = 0usize;
     let mut plain_emitted = 0usize;
@@ -342,7 +386,7 @@ where
     let mut reasoning_raw = String::new();
     let mut reasoning_sent = 0usize;
 
-    let reply = ai::chat_stream(cfg, &req, |chunk| {
+    let reply = ai::chat_stream(cfg, req, |chunk| {
         if !chunk.reasoning.is_empty() {
             reasoning_raw.push_str(&chunk.reasoning);
             let cleaned: Vec<char> = strip_think_tags(&reasoning_raw).chars().collect();
@@ -960,19 +1004,28 @@ pub fn diagnose_error(cfg: &AiConfig, flow: &Flow, error_text: &str) -> CoreResu
 用中文解释：1）最可能的失败原因；2）具体怎么改（改哪个节点、填什么值）。\
 不要输出 JSON，直接输出简洁的中文说明，不超过 300 字。";
     let user = format!("## 报错\n{error_text}\n\n## 流程 JSON\n{flow_json}");
-    let req = ChatRequest {
-        system: Some(system),
-        user: &user,
-        history: Vec::new(),
-        json_mode: false,
-        model: None,
-        temperature: Some(0.2),
-        max_tokens: Some(1200),
-        images: Vec::new(),
-        extra: None,
-    };
-    let reply = ai::chat(cfg, &req)?;
-    Ok(reply.text.trim().to_string())
+    // 诊断正文只有几百字，但推理模型同样会先把预算花在思考上，按同一套翻倍策略重试
+    let mut budget = CHAT_BUDGET_MIN;
+    loop {
+        let req = ChatRequest {
+            system: Some(system),
+            user: &user,
+            history: Vec::new(),
+            json_mode: false,
+            model: None,
+            temperature: Some(0.2),
+            max_tokens: Some(budget),
+            images: Vec::new(),
+            extra: None,
+        };
+        match ai::chat(cfg, &req) {
+            Ok(reply) => return Ok(reply.text.trim().to_string()),
+            Err(e) if ai::is_truncated(&e) && budget < CHAT_BUDGET_CAP => {
+                budget = (budget * 2).min(CHAT_BUDGET_CAP);
+            }
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 // ---------------------------------------------------------------- 测试

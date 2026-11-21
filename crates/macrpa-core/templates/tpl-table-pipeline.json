@@ -1,0 +1,94 @@
+{
+  "id": "tpl-table-pipeline",
+  "name": "表格清洗流水线（读 Excel → 过滤排序去重汇总 → 写回）",
+  "version": 1,
+  "description": "读一个 Excel，依次做「过滤掉无效行 → 按金额倒序 → 按订单号去重 → 按城市汇总」，最后写成新的 Excel。六个节点共用一条数据流，每个节点的 into 就是下一个节点的 source——想改哪一步，单独换掉那一个节点就行。",
+  "variables": [
+    {
+      "name": "src",
+      "value": { "type": "str", "value": "~/Downloads/原始数据.xlsx" },
+      "description": "源表格路径"
+    },
+    {
+      "name": "out",
+      "value": { "type": "str", "value": "~/Downloads/清洗结果.xlsx" },
+      "description": "结果表格路径"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "read",
+      "label": "读原始表格",
+      "type": "mcp_call",
+      "server": "office-excel",
+      "tool": "excel_read",
+      "args": "{\"path\":\"$src\"}",
+      "into": "sheet"
+    },
+    {
+      "id": "clean",
+      "label": "过滤：金额必须大于 0",
+      "type": "table_transform",
+      "op": "filter",
+      "source": "$sheet.rows",
+      "condition": "$row.金额 > 0",
+      "into": "rows_ok"
+    },
+    {
+      "id": "sort",
+      "label": "按金额倒序",
+      "type": "table_transform",
+      "op": "sort",
+      "source": "$rows_ok",
+      "column": "金额",
+      "ascending": false,
+      "into": "rows_sorted"
+    },
+    {
+      "id": "dedupe",
+      "label": "按订单号去重",
+      "type": "table_transform",
+      "op": "dedupe",
+      "source": "$rows_sorted",
+      "column": "订单号",
+      "into": "rows_uniq"
+    },
+    {
+      "id": "group",
+      "label": "按城市汇总金额",
+      "type": "table_transform",
+      "op": "group",
+      "source": "$rows_uniq",
+      "column": "城市",
+      "agg": "sum",
+      "value_column": "金额",
+      "into": "summary"
+    },
+    {
+      "id": "write",
+      "label": "写成新表格",
+      "type": "mcp_call",
+      "server": "office-excel",
+      "tool": "excel_write",
+      "args": "{\"path\":\"$out\",\"rows\":\"$summary\",\"bold_header\":true}",
+      "into": "saved"
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "表格清洗完成",
+      "body": "结果已写到 $out"
+    }
+  ],
+  "edges": [
+    { "from": "read", "to": "clean" },
+    { "from": "clean", "to": "sort" },
+    { "from": "sort", "to": "dedupe" },
+    { "from": "dedupe", "to": "group" },
+    { "from": "group", "to": "write" },
+    { "from": "write", "to": "tell" }
+  ],
+  "entry": "read",
+  "triggers": [{ "type": "manual" }]
+}

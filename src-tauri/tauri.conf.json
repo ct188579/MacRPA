@@ -22,6 +22,7 @@
         "fullscreen": false,
         "center": true,
         "theme": "Light",
+        "backgroundColor": "#fbfbfd",
         "titleBarStyle": "Overlay",
         "hiddenTitle": true
       }

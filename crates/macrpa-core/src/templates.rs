@@ -73,17 +73,60 @@ const ENTRIES: &[Entry] = &[
         category: "AI",
         needs: &["AI 模型（对话；向量可选）"],
     },
+    Entry {
+        file: "tpl-desktop-form",
+        category: "桌面",
+        needs: &["辅助功能"],
+    },
+    Entry {
+        file: "tpl-web-login",
+        category: "网页",
+        needs: &["Chrome / Edge / Chromium"],
+    },
+    Entry {
+        file: "tpl-table-pipeline",
+        category: "数据",
+        needs: &["Excel 插件（office-excel）"],
+    },
+    Entry {
+        file: "tpl-ai-table",
+        category: "数据",
+        needs: &["Excel 插件（office-excel）", "AI 模型（对话）"],
+    },
+    Entry {
+        file: "tpl-price-watch",
+        category: "监控",
+        needs: &["Chrome / Edge / Chromium"],
+    },
+    Entry {
+        file: "tpl-human-approve",
+        category: "协作",
+        needs: &[],
+    },
+    Entry {
+        file: "tpl-ssh-check",
+        category: "系统",
+        needs: &["SSH 主机"],
+    },
+    Entry {
+        file: "tpl-android-checkin",
+        category: "手机",
+        needs: &["Android Platform-Tools", "USB 调试授权"],
+    },
 ];
 
 /// 模板对外的样子（前端列表用）。
+///
+/// 字段用 `String` 而不是 `&'static str`：用户自己「另存为模板」的那部分
+/// 是运行时从磁盘读的，生命周期不是 'static。
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TemplateMeta {
     pub id: String,
     pub name: String,
-    pub category: &'static str,
+    pub category: String,
     pub description: String,
     pub node_count: usize,
-    pub needs: Vec<&'static str>,
+    pub needs: Vec<String>,
 }
 
 struct Loaded {
@@ -103,10 +146,10 @@ fn loaded() -> &'static [Loaded] {
                     meta: TemplateMeta {
                         id: flow.id.clone(),
                         name: flow.name.clone(),
-                        category: e.category,
+                        category: e.category.to_string(),
                         description: flow.description.clone(),
                         node_count: flow.nodes.len(),
-                        needs: e.needs.to_vec(),
+                        needs: e.needs.iter().map(|s| s.to_string()).collect(),
                     },
                     flow,
                 })
@@ -127,6 +170,14 @@ fn raw_json(file: &str) -> Option<&'static str> {
         "tpl-wait-file" => include_str!("../templates/tpl-wait-file.json"),
         "tpl-folder-backup" => include_str!("../templates/tpl-folder-backup.json"),
         "tpl-kb-qa" => include_str!("../templates/tpl-kb-qa.json"),
+        "tpl-desktop-form" => include_str!("../templates/tpl-desktop-form.json"),
+        "tpl-web-login" => include_str!("../templates/tpl-web-login.json"),
+        "tpl-table-pipeline" => include_str!("../templates/tpl-table-pipeline.json"),
+        "tpl-ai-table" => include_str!("../templates/tpl-ai-table.json"),
+        "tpl-price-watch" => include_str!("../templates/tpl-price-watch.json"),
+        "tpl-human-approve" => include_str!("../templates/tpl-human-approve.json"),
+        "tpl-ssh-check" => include_str!("../templates/tpl-ssh-check.json"),
+        "tpl-android-checkin" => include_str!("../templates/tpl-android-checkin.json"),
         _ => return None,
     })
 }

@@ -22,7 +22,7 @@
  * outside-interaction 仍然生效），但这一次点击同时也落在真正想点的按钮上。
  */
 
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import Icon from "./Icon";
@@ -35,6 +35,12 @@ interface Props {
   /** 点遮罩、点右上角 ✕、按 Esc 都走这里 */
   onClose: () => void;
   /**
+   * 内嵌模式：不做浮层（不 portal、无遮罩、无定位），作为普通区块
+   * 填满父容器——侧边栏导航切换的主区域视图用这个形态。
+   * 关闭按钮与 Esc 行为保持一致。
+   */
+  inline?: boolean;
+  /**
    * 面板左边那道 3px 靛蓝电轨（画布节点同款语言）。
    * 设置页这类整页管理界面不需要，默认开着，按需关掉。
    */
@@ -42,13 +48,59 @@ interface Props {
   children: ReactNode;
 }
 
+/** Esc 关闭：非 inline 形态由 Radix 兜，inline 形态自己监听 */
+function useEscape(onClose: () => void, enabled: boolean) {
+  useEffect(() => {
+    if (!enabled) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onClose, enabled]);
+}
+
 export default function Sheet({
   label,
   width = 940,
   onClose,
   rail = true,
+  inline = false,
   children,
 }: Props) {
+  // Esc 关闭两条形态共用
+  useEscape(onClose, inline);
+
+  if (inline) {
+    return (
+      <section
+        role="region"
+        aria-label={label}
+        className={[
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+          "bg-[var(--panel)]",
+          rail
+            ? "before:absolute before:left-0 before:top-0 before:h-full before:w-[2px] before:bg-brand before:content-['']"
+            : "",
+        ].join(" ")}
+      >
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="absolute right-[14px] top-[14px] z-30 rounded-[8px] text-[var(--ink-3)] hover:bg-brand-soft hover:text-brand-ink"
+          onClick={onClose}
+          title={t("关闭（Esc）")}
+          aria-label={t("关闭")}
+        >
+          <Icon name="x" size={13} strokeWidth={2.2} />
+        </Button>
+        <div className="sheet-body">{children}</div>
+      </section>
+    );
+  }
+
   return (
     <Dialog
       open
@@ -92,8 +144,8 @@ export default function Sheet({
           rail
             ? "before:absolute before:left-0 before:top-0 before:h-full before:w-[3px] before:bg-brand before:content-['']"
             : "",
-          "data-[state=open]:slide-in-from-top-2 data-[state=open]:fade-in-0",
-          "data-[state=closed]:slide-out-to-top-2 data-[state=closed]:fade-out-0",
+          "data-[state=open]:fade-in-0 data-[state=open]:zoom-in-[0.97]",
+          "data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-[0.97]",
         ].join(" ")}
       >
         {/* 关闭键用 shadcn Button：尺寸/圆角/悬停态和顶栏那排 icon 按钮同一套，

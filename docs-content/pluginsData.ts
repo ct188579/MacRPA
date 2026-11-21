@@ -447,43 +447,6 @@ ai        提示词=用三点总结这份年报  附带内容=$md  结果存入 
       { name: "firecrawl_extract", what: ["按提示词结构化提取", "Structured extraction"], params: "urls[], prompt" },
     ],
   },
-  {
-    id: "github",
-    name: ["GitHub", "GitHub"],
-    publisher: "官方参考实现",
-    runtime: "node",
-    group: "dev",
-    summary: [
-      "建 issue、查 PR、读仓库；发布后自动开一条变更记录。",
-      "Create issues, inspect PRs, read repos — e.g. auto changelog after release.",
-    ],
-    inputs: [
-      {
-        key: "token",
-        label: ["Personal Access Token", "Personal access token"],
-        hint: ["只需要 repo 权限；存进本机配置文件（0600），不进流程文件", "Only repo scope; stored locally (0600), never in flow files"],
-        required: true,
-        secret: true,
-        example: "github_pat_...",
-      },
-    ],
-    tools: [
-      { name: "search_repositories", what: ["搜仓库", "Search repos"], params: "query" },
-      { name: "get_file_contents", what: ["读文件", "Read a file"], params: "owner, repo, path" },
-      { name: "create_or_update_file", what: ["写文件", "Write a file"], params: "owner, repo, path, content, message, branch" },
-      { name: "create_issue", what: ["建 issue", "Create an issue"], params: "owner, repo, title, body?" },
-      { name: "list_issues", what: ["列 issue", "List issues"], params: "owner, repo, state?" },
-      { name: "create_pull_request", what: ["建 PR", "Create a PR"], params: "owner, repo, title, head, base, body?" },
-      { name: "get_pull_request", what: ["看 PR", "Get a PR"], params: "owner, repo, pull_number" },
-      { name: "create_branch", what: ["建分支", "Create a branch"], params: "owner, repo, branch, from_branch?" },
-    ],
-    recipe: {
-      title: ["发布后开一条 issue", "Open an issue after a release"],
-      code: `mcp_call  server=github  tool=create_issue
-          args={"owner":"me","repo":"macrpa","title":"v$version 已发布","body":"$notes"}
-          into=issue`,
-    },
-  },
   // ---------------------------------------------------------------- 搜索与地图
   {
     id: "tavily",
@@ -684,27 +647,6 @@ mcp_call  server=lark  tool=bitable.v1.appTableRecord.create
       { name: "network_requests", what: ["网络请求", "Network requests"], params: "—" },
       { name: "evaluate_script", what: ["执行 JS", "Evaluate JS"], params: "function" },
       { name: "performance_start_trace", what: ["开始性能追踪", "Start a perf trace"], params: "—" },
-    ],
-  },
-  {
-    id: "puppeteer",
-    name: ["Puppeteer 浏览器", "Puppeteer Browser"],
-    publisher: "官方参考实现",
-    runtime: "node",
-    group: "browser",
-    summary: [
-      "自带 Chromium 的浏览器自动化，能截图、执行 JS、点链接。",
-      "Browser automation with bundled Chromium: screenshot, JS, click links.",
-    ],
-    inputs: [],
-    tools: [
-      { name: "puppeteer_navigate", what: ["打开网址", "Navigate"], params: "url" },
-      { name: "puppeteer_screenshot", what: ["截图", "Screenshot"], params: "name" },
-      { name: "puppeteer_click", what: ["点击选择器", "Click a selector"], params: "selector" },
-      { name: "puppeteer_fill", what: ["填写输入框", "Fill an input"], params: "selector, value" },
-      { name: "puppeteer_select", what: ["选下拉项", "Select an option"], params: "selector, value" },
-      { name: "puppeteer_hover", what: ["悬停", "Hover"], params: "selector" },
-      { name: "puppeteer_evaluate", what: ["执行 JS", "Evaluate JS"], params: "script" },
     ],
   },
 ];

@@ -83,7 +83,7 @@ function monogram(name: string): string {
   return name.slice(0, 1);
 }
 
-export default function Marketplace({ onClose }: { onClose: () => void }) {
+export default function Marketplace({ onClose, inline }: { onClose: () => void; inline?: boolean }) {
   const [market, setMarket] = useState<McpMarket | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [q, setQ] = useState("");
@@ -157,7 +157,7 @@ export default function Marketplace({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Sheet label={t("插件市场")} width={1060} onClose={onClose} rail={false}>
+    <Sheet label={t("插件市场")} width={1060} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("插件市场")}</h1>
         <span className="topbar-sub">{t("MCP · 给流程接上外部能力")}</span>

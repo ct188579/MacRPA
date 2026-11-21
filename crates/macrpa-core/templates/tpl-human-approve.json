@@ -1,0 +1,44 @@
+{
+  "id": "tpl-human-approve",
+  "name": "人工确认后再执行",
+  "version": 1,
+  "description": "把「机器拿不准、必须人点头」的那一步单独拎出来：先提醒，再挂起等人确认，确认后才执行真正有副作用的动作。挂起期间流程会一直等，点「停止」就放弃；适合发布、转账、群发这类不能出错的场景。",
+  "variables": [],
+  "nodes": [
+    {
+      "id": "prep",
+      "label": "先提醒要确认",
+      "type": "notify",
+      "title": "有一件事等你确认",
+      "body": "确认后会执行后续动作；不想执行就在 MacRPA 里点「停止」。"
+    },
+    {
+      "id": "wait",
+      "label": "挂起等人确认",
+      "type": "human",
+      "message": "请核对要执行的内容。确认无误后回到 MacRPA 点「继续」；要放弃就点「停止」。"
+    },
+    {
+      "id": "act",
+      "label": "执行真正的动作（示例）",
+      "type": "shell",
+      "program": "/usr/bin/say",
+      "args": ["已确认，开始执行"],
+      "into": "say_out"
+    },
+    {
+      "id": "done",
+      "label": "通知已执行",
+      "type": "notify",
+      "title": "已执行",
+      "body": "人工确认后完成了后续动作。"
+    }
+  ],
+  "edges": [
+    { "from": "prep", "to": "wait" },
+    { "from": "wait", "to": "act" },
+    { "from": "act", "to": "done" }
+  ],
+  "entry": "prep",
+  "triggers": [{ "type": "manual" }]
+}

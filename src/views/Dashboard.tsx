@@ -34,7 +34,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function Dashboard({ perm, onRefreshPerm, onNavigate , onClose }: Props) {
+export default function Dashboard({ perm, onRefreshPerm, onNavigate , onClose, inline }: Props & { inline?: boolean }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<AppMeta | null>(null);
   const [flows, setFlows] = useState<FlowSummary[]>([]);
@@ -124,7 +124,7 @@ export default function Dashboard({ perm, onRefreshPerm, onNavigate , onClose }:
   const axOk = perm?.accessibility ?? false;
 
   return (
-    <Sheet label={t("概览")} width={900} onClose={onClose} rail={false}>
+    <Sheet label={t("概览")} width={900} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("概览")}</h1>
         <span className="topbar-sub">
@@ -311,7 +311,7 @@ export default function Dashboard({ perm, onRefreshPerm, onNavigate , onClose }:
               title={t("自动化")}
               desc={t("通过 AppleScript 控制其他应用")}
               granted={perm?.automation ?? false}
-              badge={detail?.automation_label}
+              badge={detail ? automationStateLabel(detail.automation_state) : undefined}
               actionText={t("请求授权")}
               onAction={() => repair("automation")}
               actionDisabled={busy === "automation"}
@@ -363,8 +363,8 @@ export default function Dashboard({ perm, onRefreshPerm, onNavigate , onClose }:
                   <FactRow
                     label={t("系统 API 判定")}
                     value={
-                      `辅助功能 ${detail.ax_api ? "✓" : "✗"} · 能力探测 ${probeLabel(detail)}` +
-                      ` · 自动化 ${detail.automation_label}`
+                      `${t("辅助功能")} ${detail.ax_api ? "✓" : "✗"} · ${t("能力探测")} ${probeLabel(detail)}` +
+                      ` · ${t("自动化")} ${automationStateLabel(detail.automation_state)}`
                     }
                   />
                   {/* 屏幕录制单独一行：它有两个来源（系统预检查 / 窗口标题探测），
@@ -687,6 +687,21 @@ function PermissionCard({
  * 反过来，早先的实现读的是自己进程里的焦点元素，在前台时会假阳性 ——
  * 用户看到的就是"切到别的窗口就变成未授权，切回来又好了"。
  */
+/** 自动化状态 → 本地化标签（后端的 automation_label 是中文字符串，
+    英文界面下直接显示会混排；按 state 映射，未知值回落到后端原文）。 */
+function automationStateLabel(state: PermissionDetail["automation_state"]): string {
+  switch (state) {
+    case "granted":
+      return t("已授权");
+    case "denied":
+      return t("已拒绝");
+    case "undetermined":
+      return t("未申请");
+    default:
+      return t("未知");
+  }
+}
+
 function probeLabel(d: PermissionDetail): string {
   if (d.ax_probe_state === "granted") return "✓";
   if (d.ax_probe_state === "inconclusive") return t("判不了");

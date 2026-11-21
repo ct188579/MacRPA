@@ -36,6 +36,13 @@ thiserror = { workspace = true }
 tracing = { workspace = true }
 # Keychain 的 CFDictionary / CFString 构造（SecItem 本身是手写 FFI，见 keychain.rs）
 core-foundation = { workspace = true }
+# 语音输入：SFSpeechRecognizer（Speech.framework）+ AVAudioEngine（AVFAudio）。
+# WKWebView 里没有 Web Speech API，只能走系统原生识别。
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = "0.3"
+objc2-speech = "0.3"
+objc2-avf-audio = "0.3"
 tracing-subscriber = { workspace = true }
 uuid = { workspace = true }
 chrono = { workspace = true }

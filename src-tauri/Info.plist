@@ -31,5 +31,13 @@
 
     <key>NSNetworkVolumesUsageDescription</key>
     <string>MacRPA 需要访问局域网共享卷上的文件。</string>
+
+    <!-- RPABot 的语音输入走系统听写引擎（SFSpeechRecognizer）。
+         缺这两个键时调用识别接口会被 TCC 直接终止进程。 -->
+    <key>NSMicrophoneUsageDescription</key>
+    <string>MacRPA 需要使用麦克风，把你说的话转成文字填进输入框。</string>
+
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>MacRPA 需要用系统的语音识别服务把录音转写成文字。</string>
 </dict>
 </plist>

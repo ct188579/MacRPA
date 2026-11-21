@@ -32,7 +32,7 @@ MacRPA is an **RPA (robotic process automation) workbench** for macOS. It reads
 other apps' accessibility (AX) element trees, lets you wire "click, type, read
 tables, browser, AI" into a flow on a canvas, and hands execution to schedules,
 global hotkeys, webhooks or inbound email. Built with **Tauri 2 + Rust** — the
-installer is about 11 MB, no Electron, no telemetry, and your data never leaves
+installer is about 20 MB, no Electron, no telemetry, and your data never leaves
 your machine.
 
 | Item | Value |
@@ -43,7 +43,7 @@ your machine.
 | Available nodes | **115** (9 categories, plus 1 placeholder stub) |
 | Triggers | **7 trigger types** + `macrpa://` deep links |
 | MCP plugins | **22** one-click presets |
-| Installer size | ≈ 11 MB DMG (no Electron) |
+| Installer size | ≈ 20 MB DMG (no Electron) |
 | Backend commands | 113 `#[tauri::command]` handlers |
 | Unit tests | **926** (all green via `cargo test --workspace`) |
 | Server / telemetry | None — fully local |
@@ -57,7 +57,11 @@ your machine.
 
 - **Visual orchestration**: drag nodes and wire them into graphs with branches,
   merges, parallelism, loops and sub-flows; `$` variable completion, 50-step
-  undo/redo, auto-saved canvas positions, validation before saving
+  undo/redo, **autosave** for both flow content and canvas positions (⌘S saves
+  immediately), validation before saving
+- **Template library**: 17 built-in templates copy into a flow in one click; any
+  tuned flow on the canvas can be saved as a template (triggers are not carried
+  over) and reused from the library
 - **Recording**: record real mouse/keyboard actions and generate a flow
   automatically; checks Secure Input state before recording
 - **A real debugger**: breakpoints with conditional expressions and hit counts,
@@ -68,8 +72,9 @@ your machine.
 - **Local-first**: secrets in the macOS Keychain, flows / settings / history as
   local files, OCR via the system Vision framework — fully offline
 - **Deep AI integration**: five model tiers (chat / image / video / embedding /
-  captcha OCR), a conversational AI assistant that builds and repairs flows, and
-  Agent loops (observe → decide → act → deliver)
+  captcha OCR), a standalone RPABot chat page (session history, model switching,
+  **voice input**) that builds and repairs flows, and Agent loops (observe →
+  decide → act → deliver)
 - **Extensible**: 22 MCP plugin presets become canvas nodes in one click; define
   custom nodes with a single JSON file
 

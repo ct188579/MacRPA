@@ -11,7 +11,6 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
@@ -134,29 +133,14 @@ export default function GlobalVarsDialog({ onClose }: { onClose: () => void }) {
   };
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
+    /* 主区域视图：Esc 的两段式保存提醒由下面的 window 监听处理（保留原语义） */
+    <section
+      aria-label={t("全局环境变量")}
+      className="globals-view flex min-h-0 flex-1 flex-col overflow-hidden bg-[var(--panel)]"
     >
-      <DialogContent
-        showCloseButton={false}
-        aria-label={t("全局环境变量")}
-        overlayClassName="bg-[var(--overlay)] backdrop-blur-[5px] backdrop-saturate-[0.9]"
-        /* Esc 由下面那个 window 监听处理：没保存时第一次 Esc 只是提醒，
-           第二次才真关。交给 Radix 默认行为的话，第一次就把窗关了。 */
-        onEscapeKeyDown={(e) => e.preventDefault()}
-        className={[
-          "w-[620px] max-w-[calc(100vw-40px)] sm:max-w-[620px]",
-          "max-h-[min(620px,80vh)] gap-0 overflow-hidden rounded-[16px]",
-          "border border-[var(--line-2)] bg-[var(--panel)] p-0",
-          "shadow-[var(--shadow-3)]",
-        ].join(" ")}
-      >
         <div className="lib-head">
           <Icon name="variable" size={15} />
-          <span className="card-title">{t("全局环境变量")}</span>
+          <span className="text-[15px] font-semibold tracking-[-0.1px]">{t("全局环境变量")}</span>
           <span className="faint tiny">{t("{n} 个", { n: rows.filter((r) => r.name.trim()).length })}</span>
           {dirty && (
             <Badge variant="outline" className="ml-0.5 border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]">
@@ -246,7 +230,6 @@ export default function GlobalVarsDialog({ onClose }: { onClose: () => void }) {
             {saving ? t("保存中…") : t("保存")}
           </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+    </section>
   );
 }

@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import type { FlowCanvasApi } from "../views/canvas/FlowCanvas";
+import AppSidebar from "../components/AppSidebar";
 import { api, errText } from "../lib/api";
 import { t, useI18n } from "../lib/i18n";
-import { LINKS, hasLink } from "../lib/links";
 import { NODE_LABELS } from "../lib/types";
 import { riskSummary, scanImportJson } from "../lib/flowSafety";
 import { askConfirm } from "../components/Confirm";
@@ -19,7 +20,6 @@ import type {
   UrlParam,
 } from "../lib/types";
 import Icon from "../components/Icon";
-import brandIcon from "../assets/brand-icon.png";
 import Sheet from "../components/Sheet";
 import { VarTable } from "../components/Vars";
 import GlobalVarsDialog from "../components/GlobalVars";
@@ -32,10 +32,10 @@ import Schedules from "./Schedules";
 import Marketplace from "./Marketplace";
 import Inspector from "./Inspector";
 import Settings from "./Settings";
+import AssistantPanel from "../components/AssistantPanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import {
   Table,
@@ -46,17 +46,12 @@ import {
   TableRow,
 } from "@/components/ui/table";
 
-/**
- * 顶栏按钮的"已打开"态：品牌靛蓝浅底 + 靛蓝描边。
- *
- * 不做成实心主按钮——一屏里实心按钮只该有一个（真正要用户执行的那个动作），
- * 这里只是"这层现在是开着的"的状态提示，用浅底就够。
- */
-const ACTIVE = "bg-brand-soft text-brand-ink border-brand-line hover:bg-brand-soft-2";
-
 /** 顶栏按钮打开的那几层面板（App 也用它来驱动命令面板） */
 export type PanelKey =
   | "dashboard"
+  | "rpabot"
+  | "globals"
+  | "templates"
   | "recorder"
   | "schedules"
   | "market"
@@ -86,6 +81,11 @@ export default function Flows({
   const [list, setList] = useState<FlowSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
   const [flow, setFlow] = useState<Flow | null>(null);
+  /** 当前 flow 的最新值：异步回调（AI 改写文件的事件）里要拿它做内容比对 */
+  const flowRef = useRef<Flow | null>(null);
+  useEffect(() => {
+    flowRef.current = flow;
+  }, [flow]);
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [report, setReport] = useState<RunReport | null>(null);
   const [running, setRunning] = useState(false);
@@ -97,15 +97,11 @@ export default function Flows({
   // 单独一个状态而不是复用 running：用户点了停止却看不到反馈，会连点好几次。
   const [stopping, setStopping] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  // 正向反馈（导出到哪、导入了哪条）：和 err 分开，避免绿色提示被红色样式渲染
+  // 正向反馈（导入了哪条）：和 err 分开，避免绿色提示被红色样式渲染
   const [notice, setNotice] = useState<string | null>(null);
   const [histOpen, setHistOpen] = useState(false);
-  // 模板库改为弹窗：列表不再常驻占一列，画布永远满宽
-  const [libOpen, setLibOpen] = useState(false);
   // 官方模板（后端内置，进程内不变，打开弹窗前拉一次）
   const [templates, setTemplates] = useState<TemplateMeta[]>([]);
-  // 全局环境变量：跨流程共享的初始 $变量，值存本机、不进流程文件
-  const [gvOpen, setGvOpen] = useState(false);
   // 恢复快照后要让画布整个重建（内部 state 里还留着旧节点），
   // 而 flow.id 没变，所以用计数器当 key 的一部分。
   const [rev, setRev] = useState(0);
@@ -125,6 +121,8 @@ export default function Flows({
    * 表现就是"新建了流程，画布还停在上一条"。
    */
   const openSeq = useRef(0);
+  /** 画布命令句柄：侧边栏节点库 → 画布添加/拖放 */
+  const canvasApi = useRef<FlowCanvasApi | null>(null);
   /** 显式打开的计数器：让"再点一次当前这条"也能重新读一遍内容 */
   const [openTick, setOpenTick] = useState(0);
 
@@ -133,6 +131,16 @@ export default function Flows({
       const l = await api.listFlows();
       setList(l);
       setErr(null);
+      // 当前打开的流程被删掉了：画布不能继续挂着那条已经不存在的流程。
+      // 否则下一步自动保存 / 重读会报「流程 xxx 不存在」，而且画布看着还在。
+      const cur = selectedRef.current;
+      if (cur && !l.some((f) => f.id === cur)) {
+        selectedRef.current = null;
+        setSelected(null);
+        setFlow(null);
+        setReport(null);
+        setHistOpen(false);
+      }
       return l;
     } catch (e) {
       setErr(errText(e));
@@ -158,7 +166,20 @@ export default function Flows({
       setReport(null);
       setHistOpen(false);
     } catch (e) {
-      if (seq === openSeq.current) setErr(errText(e));
+      if (seq !== openSeq.current) return;
+      const msg = errText(e);
+      // 「不存在」= 流程在别处被删了，不是需要用户处理的错误：
+      // 直接回到空画布，别留一条关不掉的红色横幅。
+      if (msg.includes("不存在")) {
+        selectedRef.current = null;
+        setSelected(null);
+        setFlow(null);
+        setReport(null);
+        setHistOpen(false);
+        setErr(null);
+        return;
+      }
+      setErr(msg);
     }
   }, []);
 
@@ -224,6 +245,21 @@ export default function Flows({
   const saveFlow = async (f: Flow) => {
     await api.saveFlow(f);
     setFlow(f);
+    await loadList();
+  };
+
+  /**
+   * 应用 AI 修复后的流程。
+   *
+   * 不能走 `saveFlow`：普通保存的内容是画布自己编出来的，内部 state 已经是最新的；
+   * AI 修复是**外部**改写文件，FlowCanvas 内部还留着旧节点，只换 `flow` prop
+   * 它会继续渲染自己那份旧状态——表现就是"文件改了、画布纹丝不动"。
+   * 所以在保存后把 `rev` + 1，换 key 整个重建（和版本历史恢复同一套做法）。
+   */
+  const applyFixedFlow = async (f: Flow) => {
+    await api.saveFlow(f);
+    setFlow(f);
+    setRev((v) => v + 1);
     await loadList();
   };
 
@@ -340,8 +376,27 @@ export default function Flows({
    * 用户刚被 AI 告知「已存进工作目录」，转头却在树里找不到。
    */
   useEffect(() => {
-    const onChanged = () => {
-      void loadList();
+    const onChanged = async () => {
+      await loadList();
+      // AI 可能改写的正是**当前打开**的这一条：只重拉列表不够，
+      // FlowCanvas 内部 state 里还挂着旧节点（key 只有 id + rev，换 prop 不重建），
+      // 用户看到的就是"文件改了、画布纹丝不动"。
+      // 先读盘比对内容：AI 写的是别的文件时什么都不做，
+      // 既避免无谓重建，也不会覆盖用户还没保存的编辑。
+      const id = selectedRef.current;
+      if (!id) return;
+      let fresh: Flow;
+      try {
+        fresh = await api.getFlow(id);
+      } catch {
+        return; // 文件可能被删了，列表刷新已经处理
+      }
+      if (flowRef.current && JSON.stringify(flowRef.current) === JSON.stringify(fresh)) {
+        return;
+      }
+      setFlow(fresh);
+      setReport(null);
+      setRev((v) => v + 1);
     };
     window.addEventListener("macrpa:flows-changed", onChanged);
     return () => window.removeEventListener("macrpa:flows-changed", onChanged);
@@ -452,7 +507,6 @@ export default function Flows({
       const f = await api.importFlow(json);
       await loadList();
       openFlow(f.id);
-      setLibOpen(false);
       setErr(null);
       setNotice(`已导入「${f.name}」`);
     } catch (e) {
@@ -466,197 +520,92 @@ export default function Flows({
       const f = await api.createFromTemplate(id);
       await loadList();
       openFlow(f.id);
-      setLibOpen(false);
+      onPanel(null);
       setErr(null);
-      setNotice(`已用模板新建「${f.name}」`);
     } catch (e) {
       setErr(errText(e));
     }
   };
 
-  /**
-   * 顶栏的外链按钮（使用文档 / GitHub）。
-   *
-   * 地址还没定，所以 `LINKS` 里是空串。这时候必须给一句反馈——
-   * 点了没任何反应，用户只会以为按钮坏了。
-   */
-  const openLink = async (url: string, label: string) => {
-    if (!hasLink(url)) {
-      setNotice(`${label}地址还没定，填在 src/lib/links.ts 里就能用`);
-      return;
-    }
-    try {
-      await api.openExternal(url);
-    } catch (e) {
-      setErr(errText(e));
-    }
+  /** 把画布上的流程另存为模板，存完立刻刷新模板库（新卡片会出现在最前面） */
+  const saveAsTemplate = async (name: string, description: string) => {
+    if (!flow) throw new Error("先在画布打开一条流程，再另存为模板");
+    await api.saveFlowAsTemplate(flow.id, name, description);
+    setTemplates(await api.listTemplates());
   };
 
   const needsAx = flow?.nodes.some((n) =>
     ["click", "type_text", "read_text", "press", "scroll", "wait_for", "assert"].includes(n.type)
   );
 
+  /** 流程库版本：id+名字拼串，变了侧边栏文件树/画布才重拉 */
+  const flowsVersion = list.map((f) => `${f.id}:${f.name}`).join("|");
+
+  /** 文件树/拖拽变更后刷新流程列表并对齐选中项（从 FlowCanvas 的旧回调提升而来） */
+  const handleFlowsChanged = () => {
+    void (async () => {
+      // 先记下删除前的选中项：loadList 发现它没了会把 selectedRef 清空
+      const cur = selectedRef.current;
+      const l = await loadList();
+      if (!cur) return;
+      if (!l.length) {
+        setSelected(null);
+        void loadFlowContent(null);
+        return;
+      }
+      if (!l.some((x) => x.id === cur)) {
+        openFlow(l[0].id);
+        return;
+      }
+      void loadFlowContent(cur);
+    })();
+  };
+
   return (
-    <>
-      <div className="topbar">
-        {/* 品牌图标：直接用 App 图标的 256px 版本，四角已带透明圆角，
-            外面不要再叠一层品牌底色，否则白底会被盖掉 */}
-        <img className="brand-mark" src={brandIcon} alt="" aria-hidden="true" />
-        <h1>MacRPA</h1>
-        <span className="topbar-sub">{t("{n} 条", { n: list.length })}</span>
-        <div className="spacer" />
-        {/* 顶栏分两段，靠"有没有边框"区分：
-            左边这组是流程级的工具（全局变量 / 模板库 / 历史），静默档；
-            右边那组是"别处的功能"，点击会盖上一层新界面，描边档。
-            以前九个按钮全是同一种描边胶囊，扫一眼分不出哪三个是常用动作。
-
-            开着的面板，按钮转成品牌靛蓝浅底——一眼能看出"现在这层是开着的"，
-            不用切回面板里找关闭按钮。 */}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="btn-util"
-          onClick={() => setGvOpen(true)}
-          title={t("全局环境变量：所有流程启动时都会带上的初始 $变量（值存本机，不进流程文件）")}
-        >
-          <Icon name="variable" size={12} />
-          <span className="btn-label">{t("全局变量")}</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="btn-util"
-          onClick={() => {
-            setLibOpen(true);
-            api
-              .listTemplates()
-              .then(setTemplates)
-              .catch((e) => setErr(errText(e)));
-          }}
-          title={t("模板库：官方模板 + 我保存过的流程")}
-        >
-          <Icon name="layers" size={12} />
-          <span className="btn-label">{t("模板库")}</span>
-          <span className="faint" style={{ marginLeft: 2 }}>{templates.length}</span>
-        </Button>
-        {/* 删除 / 新建都移到左侧「文件」的右键菜单了：顶栏的删除按钮
-            永远说不清"删哪一条"，新建也得先选好落在哪个文件夹 */}
-        <Button
-          size="sm"
-          variant={histOpen ? "outline" : "ghost"}
-          className={`btn-util ${histOpen ? ACTIVE : ""}`}
-          onClick={() => setHistOpen((v) => !v)}
-          disabled={!flow}
-          title={t("版本历史：每次保存自动存一份，可随时回退")}
-        >
-          <Icon name="history" size={12} />
-          <span className="btn-label">{t("历史")}</span>
-        </Button>
-
-        {/* 下面这组是"别处的功能"：点开盖在画布上，不离开当前流程 */}
-        <span className="topbar-div" />
-        <Button
-          size="sm"
-          variant="outline"
-          className={panel === "recorder" ? ACTIVE : undefined}
-          onClick={() => onPanel(panel === "recorder" ? null : "recorder")}
-          title={t("录制器：录一遍操作，直接变成可编辑的流程")}
-        >
-          <Icon name="record" size={12} />
-          <span className="btn-label">{t("录制器")}</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className={panel === "schedules" ? ACTIVE : undefined}
-          onClick={() => onPanel(panel === "schedules" ? null : "schedules")}
-          title={t("定时任务：launchd 定时触发 / 全局热键")}
-        >
-          <Icon name="clock" size={12} />
-          <span className="btn-label">{t("定时任务")}</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          className={panel === "market" ? ACTIVE : undefined}
-          onClick={() => onPanel(panel === "market" ? null : "market")}
-          title={t("插件市场：装 MCP 服务给流程接上外部能力")}
-        >
-          <Icon name="plug" size={12} />
-          <span className="btn-label">{t("插件市场")}</span>
-        </Button>
-        <span className="topbar-div" />
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={() => onPanel("dashboard")}
-          title={t("概览：权限、最近运行、环境")}
-          aria-label={t("概览")}
-        >
-          <Icon name="grid" size={13} />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={() => onPanel("inspector")}
-          title={t("拾取器：检查元素与选择器")}
-          aria-label={t("拾取器")}
-        >
-          <Icon name="crosshair" size={13} />
-        </Button>
-        {/* 外链：点了会离开应用（走系统默认浏览器），所以和上面的面板按钮
-            分开一组——上面那些都是"在应用内换一层界面" */}
-        <span className="topbar-div" />
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={() => openLink(LINKS.docs, t("使用文档"))}
-          title={t("使用文档")}
-          aria-label={t("使用文档")}
-        >
-          <Icon name="book" size={13} />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          onClick={() => openLink(LINKS.repo, t("GitHub 仓库"))}
-          title={t("GitHub 仓库")}
-          aria-label={t("GitHub 仓库")}
-        >
-          <Icon name="github" size={13} />
-        </Button>
-        <Button
-          size="icon-sm"
-          variant="ghost"
-          className="relative"
-          onClick={() => onPanel("settings")}
-          title={perm?.accessibility ? t("设置（AX 已授权）") : t("设置（辅助功能未授权）")}
-          aria-label={t("设置")}
-        >
-          <Icon name="settings" size={13} />
-          {!perm?.accessibility && <span className="dot-bad" />}
-        </Button>
-      </div>
+    <div className="shell">
+      <AppSidebar
+        view={panel}
+        onNav={onPanel}
+        perm={perm}
+        canvasApi={canvasApi}
+        currentFlowName={flow?.name ?? null}
+        selectedFlowId={selected}
+        onOpenFlow={openFlow}
+        flowsVersion={flowsVersion}
+        onFlowsChanged={handleFlowsChanged}
+        templatesCount={templates.length}
+      />
 
       <div className="flows-layout">
-        {/* 流程库收进弹窗后，这一列只剩画布 + 结果面板 */}
-
-        {/* 右侧画布 */}
         <div className="flows-main">
+          {/* 画布视图：切到其它导航时 display:none 隐藏保活
+              （React 树不卸载，节点选中/运行结果/视口都留在原地） */}
+          <div className="canvas-view" style={{ display: panel === null ? undefined : "none" }}>
           {err && (
-            <Alert variant="destructive" className="mx-3 mb-2 ml-1">
+            <Alert variant="destructive" className="mx-3 mb-2 ml-1 items-center">
               <Icon name="alert" size={14} />
-              <div className="mono text-[12px]">{err}</div>
+              {/* 和成功提示同一套排法：文字 + 「知道了」放一个 col-start-2 容器里，
+                  按钮才不会被 grid 挤到下一行最左边 */}
+              <div className="col-start-2 flex min-w-0 items-center gap-3">
+                <div className="mono flex-1 text-[12px]">{err}</div>
+                <Button size="xs" variant="ghost" onClick={() => setErr(null)}>
+                  {t("知道了")}
+                </Button>
+              </div>
             </Alert>
           )}
 
           {notice && (
             <Alert variant="success" className="mx-3 mb-2 ml-1 items-center">
               <Icon name="check" size={14} strokeWidth={2.2} />
-              <div className="mono flex-1 text-[12px]">{notice}</div>
-              <Button size="xs" variant="ghost" onClick={() => setNotice(null)}>
-                {t("知道了")}
-              </Button>
+              {/* Alert 是两列 grid：文字和按钮必须包在同一个 col-start-2 的容器里，
+                  否则按钮会被排到下一行第一列，靠着最左边显示 */}
+              <div className="col-start-2 flex min-w-0 items-center gap-3">
+                <div className="mono flex-1 text-[12px]">{notice}</div>
+                <Button size="xs" variant="ghost" onClick={() => setNotice(null)}>
+                  {t("知道了")}
+                </Button>
+              </div>
             </Alert>
           )}
 
@@ -676,6 +625,7 @@ export default function Flows({
           ) : (
             <FlowCanvas
               key={`${flow.id}:${rev}`}
+              ref={canvasApi}
               flow={flow}
               apps={apps}
               flows={list}
@@ -696,33 +646,9 @@ export default function Flows({
               onRun={runFlow}
               onStop={stopFlow}
               onValidate={validateFlow}
-              onOpenFlow={openFlow}
-              onFlowsChanged={() => {
-                // 右键删掉 / 改名 / 粘贴 / 新建之后要同时对齐两件事：
-                // 1) 当前打开的那条被删了 → 换到列表第一条，别停在幽灵流程上
-                // 2) 当前这条被改名了 → 重新读一遍，否则画布还显示旧名字，
-                //    一保存就把文件改回去
-                void (async () => {
-                  const l = await loadList();
-                  // 读 selectedRef 而不是闭包里的 selected：这个回调常常和
-                  // "打开刚新建的那条"同时在飞，闭包里的值可能是旧的，
-                  // 用它去重读会把刚打开的新流程顶掉。
-                  const cur = selectedRef.current;
-                  if (!cur) return;
-                  if (!l.length) {
-                    // 走 loadFlowContent(null) 而不是直接 setFlow(null)：
-                    // 它会领一个新序号，把还在路上的那次读流程作废
-                    setSelected(null);
-                    void loadFlowContent(null);
-                    return;
-                  }
-                  if (!l.some((x) => x.id === cur)) {
-                    openFlow(l[0].id);
-                    return;
-                  }
-                  void loadFlowContent(cur);
-                })();
-              }}
+              histOpen={histOpen}
+              onOpenHistory={() => setHistOpen((v) => !v)}
+              onNav={onPanel}
             />
           )}
 
@@ -744,23 +670,88 @@ export default function Flows({
             <RunPanel
               report={report}
               flow={flow}
-              onApplyFix={saveFlow}
+              onApplyFix={applyFixedFlow}
               onClose={() => setReport(null)}
             />
           )}
+          </div>
+
+          {/* 主区域视图：侧边栏导航项对应的整块内容（画布此时隐藏保活） */}
+          {panel !== null && (
+            <div className="main-view">
+              {panel === "rpabot" && (
+                <AssistantPanel
+                  page
+                  onClose={() => onPanel(null)}
+                  onOpenFlow={(id) => {
+                    onPanel(null);
+                    openFlow(id);
+                  }}
+                />
+              )}
+              {panel === "globals" && (
+                <GlobalVarsDialog onClose={() => onPanel(null)} />
+              )}
+              {panel === "templates" && (
+                <TemplateLibrary
+                  templates={templates}
+                  onUseTemplate={useTemplate}
+                  onImport={importFlow}
+                  onClose={() => onPanel(null)}
+                  currentFlow={flow ? { id: flow.id, name: flow.name } : null}
+                  onCreateTemplate={saveAsTemplate}
+                />
+              )}
+              {panel === "dashboard" && (
+                <Dashboard
+                  inline                  perm={perm}
+                  onRefreshPerm={onRefreshPerm}
+                  onNavigate={(t) => onPanel(t === "flows" ? null : t)}
+                  onClose={() => onPanel(null)}
+                />
+              )}
+              {panel === "recorder" && (
+                <Recorder
+                  inline                  perm={perm}
+                  onRefreshPerm={onRefreshPerm}
+                  onOpenFlow={(id) => {
+                    onPanel(null);
+                    openFlow(id);
+                  }}
+                  onCreated={() => {
+                    loadList();
+                  }}
+                  onClose={() => onPanel(null)}
+                />
+              )}
+              {panel === "schedules" && (
+                <Schedules
+                  inline                  onOpenFlow={(id) => {
+                    onPanel(null);
+                    openFlow(id);
+                  }}
+                  onClose={() => onPanel(null)}
+                />
+              )}
+              {panel === "market" && (
+                <Marketplace inline onClose={() => onPanel(null)} />
+              )}
+              {panel === "inspector" && (
+                <Inspector
+                  inline                  perm={perm}
+                  onRefreshPerm={onRefreshPerm}
+                  onClose={() => onPanel(null)}
+                />
+              )}
+              {panel === "settings" && (
+                <Settings
+                  inline
+                  perm={perm} onRefreshPerm={onRefreshPerm} onClose={() => onPanel(null)} />
+              )}
+            </div>
+          )}
         </div>
       </div>
-
-      {libOpen && (
-        <TemplateLibrary
-          templates={templates}
-          onUseTemplate={useTemplate}
-          onImport={importFlow}
-          onClose={() => setLibOpen(false)}
-        />
-      )}
-
-      {gvOpen && <GlobalVarsDialog onClose={() => setGvOpen(false)} />}
 
       {/* 运行前填入参：声明了入参的流程每次点「运行」都过一遍（值有默认，回车即过） */}
       {paramRun && (
@@ -810,74 +801,58 @@ export default function Flows({
           </div>
         </Sheet>
       )}
-
-      {/* 面板：概览 / 录制器 / 定时任务 / 插件市场 / 拾取器 / 设置。
-          它们盖在画布上而不是替换画布——切去设置再回来，运行结果还在。 */}
-      {panel === "dashboard" && (
-        <Dashboard
-          perm={perm}
-          onRefreshPerm={onRefreshPerm}
-          onNavigate={(t) => onPanel(t === "flows" ? null : t)}
-          onClose={() => onPanel(null)}
-        />
-      )}
-      {panel === "recorder" && (
-        <Recorder
-          perm={perm}
-          onRefreshPerm={onRefreshPerm}
-          onOpenFlow={(id) => {
-            onPanel(null);
-            openFlow(id);
-          }}
-          onCreated={() => {
-            loadList();
-          }}
-          onClose={() => onPanel(null)}
-        />
-      )}
-      {panel === "schedules" && (
-        <Schedules
-          onOpenFlow={(id) => {
-            onPanel(null);
-            openFlow(id);
-          }}
-          onClose={() => onPanel(null)}
-        />
-      )}
-      {panel === "market" && <Marketplace onClose={() => onPanel(null)} />}
-      {panel === "inspector" && (
-        <Inspector
-          perm={perm}
-          onRefreshPerm={onRefreshPerm}
-          onClose={() => onPanel(null)}
-        />
-      )}
-      {panel === "settings" && (
-        <Settings perm={perm} onRefreshPerm={onRefreshPerm} onClose={() => onPanel(null)} />
-      )}
-    </>
+    </div>
   );
 }
 
 // ---------------------------------------------------------------- 运行结果
 
 /**
- * 状态药丸的配色：把旧的 .pill-ok / .pill-warn / .pill-danger / .pill-muted
- * 翻译成 shadcn Badge 的类名。状态判断本身在 runPill / stepPill 里，没动。
+ * 状态药丸：全应用统一的状态语言——色点 + 文字 + 语义色软底。
+ * 不再用边框（描边药丸在深浅两种语义色下对齐困难），
+ * 语义色只来自 theme.css 的 ok/warn/danger 三族。
  */
-function pillTone(v: string): string {
-  switch (v) {
-    case "pill-ok":
-      return "border-[var(--ok)]/30 bg-[var(--ok-soft)] text-[var(--ok)]";
-    case "pill-warn":
-      return "border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]";
-    case "pill-danger":
-      return "border-[var(--danger)]/30 bg-[var(--danger-soft)] text-[var(--danger)]";
-    case "pill-accent":
-      return "border-brand-line bg-brand-soft text-brand-ink";
-    default:
-      return "border-[var(--line-2)] bg-[var(--panel-3)] text-[var(--ink-2)]";
-  }
+function StatusPill({
+  tone,
+  children,
+}: {
+  tone: "ok" | "warn" | "danger" | "neutral";
+  children: ReactNode;
+}) {
+  const toneCls = {
+    ok: "bg-[var(--ok-soft)] text-[var(--ok)]",
+    warn: "bg-[var(--warn-soft)] text-[var(--warn)]",
+    danger: "bg-[var(--danger-soft)] text-[var(--danger)]",
+    neutral: "bg-[var(--panel-3)] text-[var(--ink-3)]",
+  }[tone];
+  return (
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold ${toneCls}`}
+    >
+      <span className="size-1.5 rounded-full bg-current" aria-hidden />
+      {children}
+    </span>
+  );
+}
+
+function reportTone(s: string): "ok" | "warn" | "danger" {
+  // 中止用 warn 而不是 danger：流程没坏，是被人按停的
+  return s === "completed"
+    ? "ok"
+    : s === "paused" || s === "cancelled"
+      ? "warn"
+      : "danger";
+}
+
+function stepTone(s: string): "ok" | "warn" | "danger" | "neutral" {
+  // skipped 是中性的（被跳过 / 被中止），不该和 failed 同一个红色
+  return s === "ok"
+    ? "ok"
+    : s === "paused"
+      ? "warn"
+      : s === "skipped"
+        ? "neutral"
+        : "danger";
 }
 
 function RunPanel({
@@ -897,19 +872,16 @@ function RunPanel({
   return (
     <div className={`run-panel ${open ? "open" : ""}`}>
       <div className="run-panel-head">
-        <Badge variant="outline" className={pillTone(runPill(report.status))}>
-          <span className="dot" />
-          {runText(report.status)}
-        </Badge>
-        <span className="card-title" style={{ marginLeft: 4 }}>
-          {report.flow_name}
+        <StatusPill tone={reportTone(report.status)}>{runText(report.status)}</StatusPill>
+        <span className="card-title">{report.flow_name}</span>
+        <span className="text-[11.5px] text-[var(--ink-3)]">
+          {report.duration_ms} ms
         </span>
-        <span className="muted small">{report.duration_ms} ms</span>
         <div className="spacer" />
         <Button size="sm" variant="ghost" onClick={() => setOpen((v) => !v)}>
           {open ? t("收起") : t("展开")}
         </Button>
-        <Button size="sm" variant="outline" onClick={onClose}>
+        <Button size="sm" variant="secondary" onClick={onClose}>
           {t("关闭")}
         </Button>
       </div>
@@ -939,9 +911,9 @@ function RunPanel({
                     </span>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline" className={pillTone(stepPill(s.status))}>
+                    <StatusPill tone={stepTone(s.status)}>
                       {stepText(s.status)}
-                    </Badge>
+                    </StatusPill>
                   </TableCell>
                   <TableCell className="muted">{s.message}</TableCell>
                   <TableCell className="mono faint">{s.tier ?? "—"}</TableCell>
@@ -1175,22 +1147,4 @@ function stepText(s: string) {
   return s === "ok" ? t("成功") : s === "paused" ? t("暂停") : s === "skipped" ? t("跳过") : t("失败");
 }
 
-function runPill(s: string) {
-  // 中止用 warn 而不是 danger：流程没坏，是被人按停的
-  return s === "completed"
-    ? "pill-ok"
-    : s === "paused" || s === "cancelled"
-      ? "pill-warn"
-      : "pill-danger";
-}
 
-function stepPill(s: string) {
-  // skipped 是中性的（被跳过 / 被中止），不该和 failed 同一个红色
-  return s === "ok"
-    ? "pill-ok"
-    : s === "paused"
-      ? "pill-warn"
-      : s === "skipped"
-        ? "pill-muted"
-        : "pill-danger";
-}

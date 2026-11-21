@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, errText } from "../lib/api";
+import { setSplashEnabled, splashEnabled } from "../lib/splash";
 import type {
   AiSettingsView,
   AiTestResult,
@@ -75,7 +76,7 @@ function readTab(): TabKey {
   return TABS.some((x) => x.key === v) ? (v as TabKey) : "general";
 }
 
-export default function Settings({ perm, onRefreshPerm , onClose }: Props) {
+export default function Settings({ perm, onRefreshPerm , onClose, inline }: Props & { inline?: boolean }) {
   const { t } = useI18n();
   const [meta, setMeta] = useState<AppMeta | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -138,7 +139,7 @@ export default function Settings({ perm, onRefreshPerm , onClose }: Props) {
   ];
 
   return (
-    <Sheet label={t("设置")} width={960} onClose={onClose} rail={false}>
+    <Sheet label={t("设置")} width={960} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("设置")}</h1>
         <span className="topbar-sub">{t(TABS.find((x) => x.key === tab)?.sub ?? "")}</span>
@@ -188,6 +189,7 @@ export default function Settings({ perm, onRefreshPerm , onClose }: Props) {
               <LanguageCard />
               <UpdateCard />
               <LoginCard />
+              <SplashCard />
               <Card className="gap-0 border-border py-0 shadow-none">
                 <CardHeader className="flex flex-row items-center gap-2.5 px-4 py-3">
                   <CardTitle className="text-[13px] font-semibold tracking-[-0.1px]">
@@ -206,7 +208,7 @@ export default function Settings({ perm, onRefreshPerm , onClose }: Props) {
                     <dd className="mono">MacRPA v{meta?.version ?? "—"}</dd>
                   </dl>
                   <div className="muted tiny" style={{ marginTop: 10, lineHeight: 1.7 }}>
-                    {t("流程以 JSON 存储，可纳入版本控制。分享给别人：在左侧「文件」页签里右键流程 →「导出 JSON」（落盘到下载目录），对方用「模板库 → 导入 JSON」拿进来即可。")}
+                    {t("流程以 JSON 存储，可纳入版本控制。分享给别人：在左侧「文件」页签里右键流程 →「导出 JSON…」，自己选保存位置，对方用「模板库 → 导入 JSON」拿进来即可。")}
                   </div>
                 </CardContent>
               </Card>
@@ -515,6 +517,62 @@ function LoginCard() {
             <div className="font-mono text-[12px]">{err}</div>
           </Alert>
         )}
+      </CardContent>
+    </Card>
+  );
+}
+
+// ---------------------------------------------------------------- 启动动画
+
+/**
+ * 开屏动画开关（默认播放）。
+ *
+ * 值存在 localStorage 而不是 settings.json：`index.html` 的启动画面要
+ * 在 React 甚至 Tauri 设置加载之前就决定去留，只有同步的本地存储赶得上。
+ * 因此这里改完是**下次启动**生效，文案里必须写清楚。
+ */
+function SplashCard() {
+  const { t } = useI18n();
+  const [on, setOn] = useState(() => splashEnabled());
+
+  return (
+    <Card className="gap-0 border-border py-0 shadow-none">
+      <CardHeader className="flex flex-row items-center gap-2.5 px-4 py-3">
+        <CardTitle className="text-[13px] font-semibold tracking-[-0.1px]">
+          {t("启动动画")}
+        </CardTitle>
+        <Badge
+          variant="outline"
+          className={
+            on
+              ? "h-[20px] rounded-full border-[var(--ok)]/25 bg-[var(--ok-soft)] px-2 text-[11px] font-semibold text-[var(--ok)]"
+              : "h-[20px] rounded-full px-2 text-[11px] font-semibold"
+          }
+        >
+          <span className="size-[6px] rounded-full bg-current" />
+          {on ? t("已开启") : t("已关闭")}
+        </Badge>
+        <div className="spacer" />
+        <span className="muted small">{t("开屏时播放猫咪动画")}</span>
+      </CardHeader>
+
+      <CardContent className="border-t border-border px-4 py-4">
+        <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+          <Switch
+            checked={on}
+            onCheckedChange={(v: boolean) => {
+              setOn(v);
+              setSplashEnabled(v);
+            }}
+            aria-label={t("显示开屏动画")}
+          />
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <div style={{ fontWeight: 500 }}>{t("显示开屏动画")}</div>
+            <div className="muted small" style={{ marginTop: 3, lineHeight: 1.65 }}>
+              {t("启动时播放约 4 秒的开屏动画，点击任意处可跳过。关掉后直接进入工作台，下次启动生效。")}
+            </div>
+          </div>
+        </div>
       </CardContent>
     </Card>
   );

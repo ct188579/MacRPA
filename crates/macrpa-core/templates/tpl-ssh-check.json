@@ -1,0 +1,60 @@
+{
+  "id": "tpl-ssh-check",
+  "name": "远程服务器巡检（磁盘超 85% 告警）",
+  "version": 1,
+  "description": "SSH 登上一台服务器查根分区占用，抠出百分比，超过 85% 才推送告警。密码留空就走本机 SSH 密钥（更安全）；接上「定时任务」就是每天早上的巡检。命令换成 uptime、docker ps 之类同样适用。",
+  "variables": [
+    { "name": "host", "value": { "type": "str", "value": "192.168.1.10" }, "description": "服务器地址" },
+    { "name": "user", "value": { "type": "str", "value": "root" }, "description": "登录用户名" }
+  ],
+  "nodes": [
+    {
+      "id": "probe",
+      "label": "查根分区占用",
+      "type": "ssh",
+      "host": "$host",
+      "port": 22,
+      "user": "$user",
+      "command": "df -h / | awk 'NR==2{print $5}'",
+      "into": "usage"
+    },
+    {
+      "id": "grab",
+      "label": "抠出百分比",
+      "type": "regex_extract",
+      "text": "$usage",
+      "pattern": "(\\d+)",
+      "into": "percent"
+    },
+    {
+      "id": "check",
+      "label": "超过 85%？",
+      "type": "condition",
+      "left": "$percent",
+      "op": "gt",
+      "right": "85"
+    },
+    {
+      "id": "warn",
+      "label": "发告警",
+      "type": "notify",
+      "title": "服务器磁盘快满了",
+      "body": "$host 根分区已用 $usage"
+    },
+    {
+      "id": "ok",
+      "label": "一切正常",
+      "type": "notify",
+      "title": "服务器磁盘正常",
+      "body": "$host 根分区已用 $usage"
+    }
+  ],
+  "edges": [
+    { "from": "probe", "to": "grab" },
+    { "from": "grab", "to": "check" },
+    { "from": "check", "to": "warn", "label": "true" },
+    { "from": "check", "to": "ok", "label": "false" }
+  ],
+  "entry": "probe",
+  "triggers": [{ "type": "manual" }]
+}

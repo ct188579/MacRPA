@@ -47,7 +47,7 @@ interface Props {
   onClose: () => void;
 }
 
-export default function Inspector({ perm, onRefreshPerm, onClose }: Props) {
+export default function Inspector({ perm, onRefreshPerm, onClose, inline }: Props & { inline?: boolean }) {
   const [apps, setApps] = useState<AppInfo[]>([]);
   const [pid, setPid] = useState<number | null>(null);
   const [tree, setTree] = useState<ElementSnapshot | null>(null);
@@ -149,7 +149,7 @@ export default function Inspector({ perm, onRefreshPerm, onClose }: Props) {
      用 960 宽会撑出一大片空白，看着像页面没加载完。 */
   if (!perm?.accessibility) {
     return (
-      <Sheet label={t("拾取器")} width={560} onClose={onClose} rail={false}>
+      <Sheet label={t("拾取器")} width={560} onClose={onClose} rail={false} inline={inline}>
         <div className="topbar">
           <h1>{t("拾取器")}</h1>
         </div>
@@ -187,7 +187,7 @@ export default function Inspector({ perm, onRefreshPerm, onClose }: Props) {
   }
 
   return (
-    <Sheet label={t("拾取器")} width={960} onClose={onClose} rail={false}>
+    <Sheet label={t("拾取器")} width={960} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("拾取器")}</h1>
         <div className="spacer" />

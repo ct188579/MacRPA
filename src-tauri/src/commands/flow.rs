@@ -180,11 +180,14 @@ pub fn delete_flow(state: State<'_, AppState>, id: String) -> Result<(), String>
 
 /// 导出成可分享的 JSON 文件，返回落盘路径。
 ///
-/// 直接写 `~/Downloads` 而不是弹系统对话框：流程文件是个几十 KB 的 JSON，
-/// 用户拿到路径就能拖进聊天窗口 / 放进仓库；为它引一个 dialog 插件（以及它的
-/// 权限配置）不划算。文件名带上 `.macrpa.json` 后缀，双击不会误以为是别的 JSON。
+/// `path` 由界面上的系统保存面板给出（用户自己挑位置和文件名）；不传时退回
+/// `~/Downloads`——AI 小助手这类调用方不该被迫先弹一个对话框。
 #[tauri::command]
-pub fn export_flow(state: State<'_, AppState>, id: String) -> Result<String, String> {
+pub fn export_flow(
+    state: State<'_, AppState>,
+    id: String,
+    path: Option<String>,
+) -> Result<String, String> {
     let flow = state
         .flows
         .lock()
@@ -195,6 +198,21 @@ pub fn export_flow(state: State<'_, AppState>, id: String) -> Result<String, Str
         .ok_or_else(|| format!("流程 {id} 不存在"))?;
 
     let json = serde_json::to_string_pretty(&flow).map_err(|e| e.to_string())?;
+
+    // 用户选了位置：按给定路径写，父目录不在就建出来。同名覆盖是他自己在
+    // 系统面板里确认过的（macOS 会先问「替换吗」），这里不再改名。
+    if let Some(target) = path
+        .map(|p| p.trim().to_string())
+        .filter(|p| !p.is_empty())
+    {
+        let target = ensure_json_path(target);
+        if let Some(parent) = target.parent().filter(|p| !p.as_os_str().is_empty()) {
+            std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败：{e}"))?;
+        }
+        std::fs::write(&target, json).map_err(|e| format!("写入失败：{e}"))?;
+        return Ok(target.display().to_string());
+    }
+
     let dir = downloads_dir(&state.data_dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败：{e}"))?;
 
@@ -209,6 +227,19 @@ pub fn export_flow(state: State<'_, AppState>, id: String) -> Result<String, Str
     std::fs::write(&path, json).map_err(|e| format!("写入失败：{e}"))?;
     Ok(path.display().to_string())
 }
+
+/// 保存面板里手打的文件名可能没带后缀，补成 `.macrpa.json`——双击时不会
+/// 被当成别的普通 JSON 文件。
+fn ensure_json_path(path: String) -> std::path::PathBuf {
+    let path = std::path::PathBuf::from(path);
+    if path.extension().is_some() {
+        return path;
+    }
+    let mut name = path.into_os_string();
+    name.push(".macrpa.json");
+    std::path::PathBuf::from(name)
+}
+
 
 /// 从 JSON 导入一条流程。
 ///

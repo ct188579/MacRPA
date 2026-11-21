@@ -1345,28 +1345,6 @@ pub fn catalog() -> Vec<CatalogEntry> {
             )],
         },
         CatalogEntry {
-            id: "github".into(),
-            name: "GitHub".into(),
-            publisher: "官方参考实现".into(),
-            category: "dev".into(),
-            summary: "建 issue、查 PR、读仓库。把「发布后自动开一条变更记录」交给它。".into(),
-            tags: vec!["github".into(), "issue".into()],
-            homepage: "https://github.com/modelcontextprotocol/servers".into(),
-            runtime: "node".into(),
-            transport: with_env(
-                stdio("npx", &["-y", "@modelcontextprotocol/server-github"]),
-                &[("GITHUB_PERSONAL_ACCESS_TOKEN", "{{token}}")],
-            ),
-            inputs: vec![input(
-                "token",
-                "Personal Access Token",
-                "github_pat_...",
-                "只需要 repo 权限；存进本机配置文件（0600），不进流程文件",
-                true,
-                true,
-            )],
-        },
-        CatalogEntry {
             id: "tavily".into(),
             name: "Tavily 搜索".into(),
             publisher: "Tavily".into(),
@@ -1494,18 +1472,6 @@ pub fn catalog() -> Vec<CatalogEntry> {
             homepage: "https://github.com/ChromeDevTools/chrome-devtools-mcp".into(),
             runtime: "node".into(),
             transport: stdio("npx", &["-y", "chrome-devtools-mcp@latest"]),
-            inputs: vec![],
-        },
-        CatalogEntry {
-            id: "puppeteer".into(),
-            name: "Puppeteer 浏览器".into(),
-            publisher: "官方参考实现".into(),
-            category: "browser".into(),
-            summary: "自带 Chromium 的浏览器自动化，能截图、执行 JS、点链接。".into(),
-            tags: vec!["浏览器".into(), "headless".into()],
-            homepage: "https://github.com/modelcontextprotocol/servers".into(),
-            runtime: "node".into(),
-            transport: stdio("npx", &["-y", "@modelcontextprotocol/server-puppeteer"]),
             inputs: vec![],
         },
     ]
@@ -1865,12 +1831,10 @@ mod tests {
 
     #[test]
     fn resolve_entry_fills_secret_env() {
-        let entry = catalog().into_iter().find(|e| e.id == "github").unwrap();
-        let cfg = resolve_entry(&entry, &vals(&[("token", "ghp_x")])).unwrap();
+        let entry = catalog().into_iter().find(|e| e.id == "tavily").unwrap();
+        let cfg = resolve_entry(&entry, &vals(&[("key", "tvly_x")])).unwrap();
         match cfg.transport {
-            Transport::Stdio { env, .. } => {
-                assert_eq!(env.get("GITHUB_PERSONAL_ACCESS_TOKEN").unwrap(), "ghp_x")
-            }
+            Transport::Stdio { env, .. } => assert_eq!(env.get("TAVILY_API_KEY").unwrap(), "tvly_x"),
             _ => panic!("应该是 stdio"),
         }
     }

@@ -62,7 +62,7 @@ type EditStep = DraftStep & { key: string };
 let stepSeq = 0;
 const withKey = (s: DraftStep): EditStep => ({ ...s, key: `st-${++stepSeq}` });
 
-export default function Recorder({ perm, onRefreshPerm, onOpenFlow, onCreated, onClose }: Props) {
+export default function Recorder({ perm, onRefreshPerm, onOpenFlow, onCreated, onClose, inline }: Props & { inline?: boolean }) {
   const [live, setLive] = useState<LiveState>(EMPTY);
   /**
    * 停止后的草稿。
@@ -185,7 +185,7 @@ export default function Recorder({ perm, onRefreshPerm, onOpenFlow, onCreated, o
   const pending = draft !== null && draft.length > 0;
 
   return (
-    <Sheet label={t("录制器")} width={900} onClose={onClose} rail={false}>
+    <Sheet label={t("录制器")} width={900} onClose={onClose} rail={false} inline={inline}>
       <div className="topbar">
         <h1>{t("录制器")}</h1>
         <span className="topbar-sub">{t("录一遍操作，改完再变成流程")}</span>

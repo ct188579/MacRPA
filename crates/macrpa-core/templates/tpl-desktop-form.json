@@ -1,0 +1,93 @@
+{
+  "id": "tpl-desktop-form",
+  "name": "桌面表单自动填写（备忘录示例）",
+  "version": 1,
+  "description": "打开备忘录 → 等「新备忘录」按钮出现 → 新建 → 把变量内容写进正文 → 通知。等待 / 点击 / 输入三个基础界面节点串起来的样子，把 App、按钮和输入框换成你自己的就是任意软件的自动填表。目标元素是用拾取器采的，换机器后重新采一遍更稳。",
+  "variables": [
+    {
+      "name": "content",
+      "value": { "type": "str", "value": "MacRPA 自动填写：今天要交的三件事" },
+      "description": "要写进输入框的正文"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "open",
+      "label": "打开备忘录",
+      "type": "open_app",
+      "bundle_id": "com.apple.Notes",
+      "wait_ms": 1200,
+      "wait_window_secs": 15,
+      "into": "app_pid"
+    },
+    {
+      "id": "wait",
+      "label": "等「新备忘录」出现",
+      "type": "wait_for",
+      "target": {
+        "description": "新建备忘录按钮",
+        "app": null,
+        "selector": {
+          "candidates": [
+            { "kind": "role_and_title", "role": "AXButton", "title": "新备忘录" },
+            { "kind": "role_and_title", "role": "AXButton", "title": "New Note" }
+          ],
+          "min_score": 0.75,
+          "min_margin": 0.15
+        }
+      },
+      "state": "exists",
+      "timeout_ms": 15000
+    },
+    {
+      "id": "new",
+      "label": "新建一条",
+      "type": "click",
+      "target": {
+        "description": "新建备忘录按钮",
+        "app": null,
+        "selector": {
+          "candidates": [
+            { "kind": "role_and_title", "role": "AXButton", "title": "新备忘录" },
+            { "kind": "role_and_title", "role": "AXButton", "title": "New Note" }
+          ],
+          "min_score": 0.75,
+          "min_margin": 0.15
+        }
+      },
+      "button": "left",
+      "count": 1
+    },
+    {
+      "id": "fill",
+      "label": "写入正文",
+      "type": "type_text",
+      "target": {
+        "description": "备忘录正文输入区",
+        "app": null,
+        "selector": {
+          "candidates": [{ "kind": "role_and_title", "role": "AXTextArea" }],
+          "min_score": 0.75,
+          "min_margin": 0.15
+        }
+      },
+      "text": "$content",
+      "clear_first": false
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "表单已填写",
+      "body": "$content"
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "wait" },
+    { "from": "wait", "to": "new" },
+    { "from": "new", "to": "fill" },
+    { "from": "fill", "to": "tell" }
+  ],
+  "entry": "open",
+  "triggers": [{ "type": "manual" }]
+}

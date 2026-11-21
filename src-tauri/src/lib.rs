@@ -32,6 +32,7 @@ mod notification;
 mod recorder;
 mod settings;
 mod snapshots;
+mod speech;
 mod email_trigger;
 mod state;
 mod trigger;
@@ -192,6 +193,9 @@ pub fn run() {
             commands::system::cursor_position,
             commands::system::android_devices,
             commands::system::open_external,
+            // 语音输入（系统 Speech.framework）
+            speech::speech_start,
+            speech::speech_stop,
             // 拾取器
             commands::inspector::snapshot_app,
             commands::inspector::snapshot_at,
@@ -304,6 +308,7 @@ pub fn run() {
             // 模板库
             commands::templates::list_templates,
             commands::templates::create_from_template,
+            commands::templates::save_flow_as_template,
             // 流程工作目录（左侧「文件」页签的目录树）
             commands::workspace::flow_tree,
             commands::workspace::create_folder,

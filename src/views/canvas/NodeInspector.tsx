@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
 import { api, errText } from "../../lib/api";
 import {
   CATEGORIES,
@@ -205,63 +206,124 @@ export default function NodeInspector({
   const color = categoryColor(spec.category);
   const catLabel = t(CATEGORIES.find((c) => c.key === spec.category)?.label ?? "");
 
+  const destructive = isDestructive(spec, node as Record<string, unknown>);
+  const retry = node.retry ?? { max_attempts: 1, delay_ms: 500, backoff: "linear" };
+  const onErrorKind = typeof node.on_error === "string" ? node.on_error : "goto";
+  const policySummary = `${t("重试 {n} 次", { n: retry.max_attempts ?? 1 })} · ${
+    onErrorKind === "continue"
+      ? t("失败继续")
+      : onErrorKind === "goto"
+        ? t("失败跳转")
+        : t("失败中止")
+  }`;
+  const debugSummary = (() => {
+    if (!bp) return t("未设断点");
+    const parts: string[] = [];
+    if (bp.condition) parts.push(t("条件断点"));
+    if (bp.hit_target) parts.push(t("第 {n} 次停", { n: bp.hit_target }));
+    if (bp.log) parts.push(t("日志断点"));
+    if (parts.length === 0) parts.push(t("无条件停"));
+    return parts.join(" · ");
+  })();
+
+  /** 界面类节点没配选择器，运行必然失败——顶部提示可点击，滚到目标字段 */
+  const targetField = spec.fields.find((f) => f.kind === "target");
+  const targetMissing = (() => {
+    if (!targetField) return false;
+    const tgt = node[targetField.key] as { selector?: { candidates?: unknown[] } } | undefined;
+    return !tgt?.selector?.candidates?.length;
+  })();
+  const [copiedId, setCopiedId] = useState(false);
+  const copyId = () => {
+    navigator.clipboard
+      ?.writeText(node.id)
+      .then(() => {
+        setCopiedId(true);
+        window.setTimeout(() => setCopiedId(false), 1200);
+      }, () => {
+        // 剪贴板不可用时静默——id 本来就在 tooltip 里展示
+      });
+  };
+  const scrollToTarget = () => {
+    const el = document.querySelector('[data-field-anchor="target"]');
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "center" });
+  };
+
   return (
     <div className="inspector">
-      <div className="inspector-head">
-        <span className="card-title">{t("属性")}</span>
+      {/* 头部 = 当前节点：可编辑名称 + 分类 + id（点击复制）。
+          之前头部是固定的「属性」二字，节点名在第二屏的输入框里——
+          用户永远得先确认"我在改谁"。 */}
+      <div className="inspector-head inspector-head-v2">
+        <span className="inspector-cat-dot" style={{ background: color }} aria-hidden />
+        <Input
+          value={node.label}
+          onChange={(e) => onChange({ label: e.target.value })}
+          className="inspector-name"
+          aria-label={t("节点名称")}
+          placeholder={t("节点名称")}
+        />
         <div className="spacer" />
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          {t("收起")}
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          onClick={onClose}
+          title={t("收起")}
+          aria-label={t("收起")}
+        >
+          <Icon name="x" size={13} strokeWidth={2.2} />
         </Button>
+      </div>
+      <div className="inspector-meta">
+        <span>{catLabel}</span>
+        <span className="inspector-meta-sep" aria-hidden>
+          ·
+        </span>
+        <button
+          type="button"
+          className="inspector-id"
+          onClick={copyId}
+          title={copiedId ? t("已复制") : t("点击复制节点 id")}
+        >
+          {copiedId ? t("已复制") : node.id}
+        </button>
+        {destructive && (
+          <Badge className="rounded-full bg-[var(--warn-soft)] px-2 text-[11px] text-[var(--warn)]">
+            {t("写操作")}
+          </Badge>
+        )}
       </div>
 
       <div className="inspector-scroll">
-        {/* 概要 */}
-        <div className="inspector-section">
-          <div className="row" style={{ gap: 6 }}>
-            <Badge
-              className="rounded-full px-2 text-[11px]"
-              style={{ background: `${color}1a`, color }}
-            >
-              {t(spec.label)}
-            </Badge>
-            <Badge variant="secondary" className="rounded-full px-2 text-[11px]">
-              {catLabel}
-            </Badge>
-            {isDestructive(spec, node as Record<string, unknown>) && (
-              <Badge className="rounded-full bg-[var(--warn-soft)] px-2 text-[11px] text-[var(--warn)]">
-                {t("写操作")}
-              </Badge>
-            )}
-          </div>
-          <div className="mono faint tiny" style={{ marginTop: 8 }}>
-            id: {node.id}
-          </div>
-          {/* 节点级限制（如 macOS 26 截图只截到壁纸）：挂在概要下面，
-              拖进画布就能看见，不用等跑到一半才发现 */}
-          {spec.note && (
-            <Alert
-              variant="warning"
-              className="mt-2.5 grid-cols-[auto_1fr] gap-x-2"
-            >
+        {/* 节点级限制（如 macOS 26 截图只截到壁纸）：挂在最上面，
+            拖进画布就能看见，不用等跑到一半才发现 */}
+        {spec.note && (
+          <div className="inspector-note">
+            <Alert variant="warning" className="grid-cols-[auto_1fr] gap-x-2">
               <span>⚠</span>
               <div>{tNote(spec.note)}</div>
             </Alert>
-          )}
-        </div>
+          </div>
+        )}
 
-        {/* 标签 */}
-        <div className="inspector-section">
-          <label className="field">
-            <span className="field-label">{t("节点名称")}</span>
-            <Input
-              value={node.label}
-              onChange={(e) => onChange({ label: e.target.value })}
-            />
-          </label>
-        </div>
+        {targetMissing && targetField && (
+          <button
+            type="button"
+            className="inspector-target-alert"
+            onClick={scrollToTarget}
+            title={t("点击定位到目标字段")}
+          >
+            <span className="inspector-target-alert-mark" aria-hidden>
+              !
+            </span>
+            <span>
+              {t("未配置目标：先填写描述或点「拾取光标位置」定位元素")}
+            </span>
+          </button>
+        )}
 
-        {/* 类型字段 */}
+        {/* 类型字段：第一屏主体（spec 驱动的分派不动） */}
         <div className="inspector-section">
           {spec.fields
             // 插件调用的参数不按"一个大 JSON 框"渲染：下面有按工具 Schema 生成的表单，
@@ -276,15 +338,16 @@ export default function NodeInspector({
               return String(raw ?? "") === w.equals;
             })
             .map((f) => (
-              <Field
-                key={f.key}
-                spec={f}
-                node={node}
-                apps={apps}
-                flows={flows}
-                flowVars={varNames}
-                onChange={onChange}
-              />
+              <div key={f.key} data-field-anchor={f.kind === "target" ? "target" : undefined}>
+                <Field
+                  spec={f}
+                  node={node}
+                  apps={apps}
+                  flows={flows}
+                  flowVars={varNames}
+                  onChange={onChange}
+                />
+              </div>
             ))}
           {node.type === "mcp_call" && (
             <McpArgsField node={node} flowVars={varNames} onChange={onChange} />
@@ -292,9 +355,13 @@ export default function NodeInspector({
           {node.type === "notify" && <NotifyPermissionCard />}
         </div>
 
-        {/* 高级 */}
-        <div className="inspector-section">
-          <div className="inspector-subtitle">{t("执行策略")}</div>
+        {/* 执行策略 / 调试 / 高级：收进折叠区，标题右侧一行摘要说清当前值。
+            绝大多数节点这三块保持默认，不该和真正的参数平起平坐。 */}
+        <InspectorDisclosure
+          key={`policy:${node.id}`}
+          title={t("执行策略")}
+          summary={policySummary}
+        >
           <label className="field">
             <span className="field-label">{t("失败重试次数")}</span>
             <Input
@@ -346,110 +413,167 @@ export default function NodeInspector({
               </SelectContent>
             </Select>
           </label>
-        </div>
+        </InspectorDisclosure>
 
-        {/* 操作 */}
-        <div className="inspector-section">
-          {/* 断点：开关 + 条件 / 命中计数 / 日志。断点存 localStorage，
-              不进流程 JSON——分享出去的流程不该带着别人的调试器状态。 */}
-          <div style={{ marginBottom: 12 }}>
-            <label className="field field-inline">
-              <Checkbox
-                checked={bp !== null}
-                onCheckedChange={(v) =>
-                  onBpSet(v === true ? { node_id: node.id } : null)
-                }
-              />
-              <span className="field-label" style={{ margin: 0 }}>
-                {t("在此节点打断点")}
-              </span>
-            </label>
-            {bp !== null && (
-              <div className="col" style={{ gap: 6, marginTop: 6 }}>
-                <label className="field">
-                  <span className="field-label">{t("条件（可选）")}</span>
-                  <VarInput
-                    value={bp.condition ?? ""}
-                    placeholder={t("$i >= 50 为真才停；写错按命中处理")}
-                    flowVars={varNames}
-                    onChange={(v) => onBpSet({ ...bp, condition: v.trim() || null })}
-                  />
-                </label>
-                <div className="row" style={{ gap: 6 }}>
-                  <label className="field" style={{ flex: 1 }}>
-                    <span className="field-label">{t("第 N 次才停")}</span>
-                    <Input
-                      type="number"
-                      min={1}
-                      value={bp.hit_target ?? ""}
-                      placeholder={t("每次都停")}
-                      onChange={(e) =>
-                        onBpSet({
-                          ...bp,
-                          hit_target: e.target.value ? Number(e.target.value) : null,
-                        })
-                      }
-                    />
-                  </label>
-                </div>
-                <label className="field">
-                  <span className="field-label">{t("日志（可选，不暂停）")}</span>
-                  <VarInput
-                    value={bp.log ?? ""}
-                    placeholder={t("到达时写进运行日志，比如 第 {$i} 轮")}
-                    flowVars={varNames}
-                    onChange={(v) => onBpSet({ ...bp, log: v.trim() || null })}
-                  />
-                </label>
-              </div>
-            )}
-          </div>
+        <InspectorDisclosure
+          key={`debug:${node.id}`}
+          title={t("调试")}
+          summary={debugSummary}
+          defaultOpen={bp !== null}
+        >
+          {/* 断点存 localStorage、不进流程 JSON——分享出去的流程
+              不该带着别人的调试器状态 */}
+          <label className="field field-inline">
+            <Checkbox
+              checked={bp !== null}
+              onCheckedChange={(v) => onBpSet(v === true ? { node_id: node.id } : null)}
+            />
+            <span className="field-label" style={{ margin: 0 }}>
+              {t("在此节点打断点")}
+            </span>
+          </label>
+          {bp !== null && (
+            <div className="col" style={{ gap: 6 }}>
+              <label className="field">
+                <span className="field-label">{t("条件（可选）")}</span>
+                <VarInput
+                  value={bp.condition ?? ""}
+                  placeholder={t("$i >= 50 为真才停；写错按命中处理")}
+                  flowVars={varNames}
+                  onChange={(v) => onBpSet({ ...bp, condition: v.trim() || null })}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t("第 N 次才停")}</span>
+                <Input
+                  type="number"
+                  min={1}
+                  value={bp.hit_target ?? ""}
+                  placeholder={t("每次都停")}
+                  onChange={(e) =>
+                    onBpSet({
+                      ...bp,
+                      hit_target: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">{t("日志（可选，不暂停）")}</span>
+                <VarInput
+                  value={bp.log ?? ""}
+                  placeholder={t("到达时写进运行日志，比如 第 {$i} 轮")}
+                  flowVars={varNames}
+                  onChange={(v) => onBpSet({ ...bp, log: v.trim() || null })}
+                />
+              </label>
+            </div>
+          )}
+        </InspectorDisclosure>
 
-          {/* 三个动作按"危险程度"分层，而不是三个一模一样的描边盒子：
-              试跑 = 调试动作，中性描边；
-              设为入口 = 改流程结构，浅靛蓝底（品牌色的轻用法）；
-              删除 = 破坏性动作，红色实心。
-              顺序也按"越危险越靠下"排，符合从上到下、从轻到重的读法。 */}
-          <Button
-            size="sm"
-            variant="outline"
-            className="mb-1.5 w-full"
-            onClick={onRunNode}
-            title={t("只执行这一个节点，不继续往下走")}
-          >
-            <Icon name="play" size={12} />
-            {t("试跑此节点")}
-          </Button>
-          {!isEntry && (
-            <Button
-              size="sm"
-              variant="secondary"
-              className="w-full"
-              onClick={onSetEntry}
-            >
-              <Icon name="arrow-right" size={12} />
-              {t("设为入口节点")}
-            </Button>
+        <InspectorDisclosure
+          key={`advanced:${node.id}`}
+          title={t("高级")}
+          summary={isEntry ? t("入口节点") : t("非入口")}
+        >
+          {isEntry ? (
+            <p className="inspector-hint">
+              {t("这是流程的入口节点。入口决定了「运行」从哪里开始。")}
+            </p>
+          ) : (
+            <>
+              <p className="inspector-hint">
+                {t("把它设为入口后，「运行」将从这里开始，上游节点不再执行。")}
+              </p>
+              <Button size="sm" variant="secondary" className="w-full" onClick={onSetEntry}>
+                <Icon name="arrow-right" size={12} />
+                {t("设为入口节点")}
+              </Button>
+            </>
           )}
-          {isEntry && (
-            <Alert className="mb-2 grid-cols-[auto_1fr] gap-x-2 border-brand-line bg-brand-soft text-brand-ink">
-              <span>◈</span>
-              <div>{t("这是流程的入口节点")}</div>
-            </Alert>
-          )}
-          <Button
-            size="sm"
-            variant="destructive"
-            className="mt-2 w-full"
-            onClick={onDelete}
-          >
-            <Icon name="trash" size={12} />
-            {t("删除节点")}
-          </Button>
-        </div>
+          <p className="inspector-id-row">
+            {t("id：{id}", { id: node.id })}
+          </p>
+        </InspectorDisclosure>
+      </div>
+
+      {/* 底部动作条：试跑 = 调试动作（中性描边）；删除 = 破坏性（红）。
+          顺序按"越危险越靠右"，固定沉底——面板内容再长也遮挡不了它们。 */}
+      <div className="inspector-foot">
+        <Button
+          size="sm"
+          variant="outline"
+          className="flex-1"
+          onClick={onRunNode}
+          title={t("只执行这一个节点，不继续往下走")}
+        >
+          <Icon name="play" size={12} />
+          {t("试跑此节点")}
+        </Button>
+        <Button size="sm" variant="destructive" onClick={onDelete} title={t("删除节点")}>
+          <Icon name="trash" size={12} />
+          {t("删除")}
+        </Button>
       </div>
     </div>
   );
+}
+
+/**
+ * 折叠区：标题 + 当前值摘要 + 可展开内容。
+ *
+ * summary 让用户收起状态也能一眼看到"配成什么样了"；
+ * 高度动画走 motion（与节点面板的折叠同一套 200ms 语言）。
+ */
+function InspectorDisclosure({
+  title,
+  summary,
+  defaultOpen = false,
+  children,
+}: {
+  title: string;
+  summary: string;
+  defaultOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="inspector-disclosure">
+      <button
+        type="button"
+        className="inspector-disclosure-head"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span className="inspector-disclosure-title">{title}</span>
+        <span className="inspector-disclosure-summary">{summary}</span>
+        <span
+          className="inspector-disclosure-caret"
+          style={{
+            transform: open ? "none" : "rotate(-90deg)",
+            transition: "transform .2s cubic-bezier(.32,.72,0,1)",
+          }}
+          aria-hidden
+        >
+          <Icon name="chevron" size={11} strokeWidth={2.2} />
+        </span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div
+            key="body"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+            style={{ overflow: "hidden" }}
+          >
+            <div className="inspector-disclosure-body">{children}</div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  )
 }
 
 // ---------------------------------------------------------------- 字段渲染

@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  forwardRef,
+  useImperativeHandle,
+  type Ref,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Background,
   BackgroundVariant,
@@ -37,7 +46,17 @@ import {
   type CanvasNode,
 } from "../../lib/flowAdapter";
 import { makeNode, specOf } from "../../lib/nodeCatalog";
+import { api } from "../../lib/api";
+import { LINKS, hasLink } from "../../lib/links";
 import Icon from "../../components/Icon";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { PanelKey } from "../Flows";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -61,7 +80,6 @@ import { VarChips } from "../../components/Vars";
 import MacRpaNode from "./MacRpaNode";
 import { flowVarNames } from "../../components/VarComplete";
 import NodeInspector from "./NodeInspector";
-import NodePalette from "./NodePalette";
 import ParamsDialog from "./ParamsDialog";
 import { BreakpointContext, RunFromContext, RunCursorContext, type BreakpointApi, type RunCursor } from "./runFrom";
 import ErrorBoundary from "../../components/ErrorBoundary";
@@ -80,8 +98,16 @@ interface Snap {
 
 interface Props {
   flow: Flow;
+  /** 外壳命令句柄（见 FlowCanvasApi）；由 forwardRef 注入 */
+  innerRef?: Ref<FlowCanvasApi>;
+  /** 版本历史抽屉开合（按钮在工具栏，抽屉由外壳渲染） */
+  histOpen?: boolean;
+  onOpenHistory?: () => void;
+  /** 画布模式下侧边栏被节点库占用，导航入口由 ☰ 菜单承担 */
+  onNav?: (view: PanelKey) => void;
   apps: AppInfo[];
   /** 流程库：子流程节点从这里选目标 */
+  /** 流程库：子流程选择器用 */
   flows: FlowSummary[];
   onSave: (flow: Flow) => Promise<void>;
   /**
@@ -105,19 +131,37 @@ interface Props {
   progress?: RunProgress | null;
   onResume?: () => void;
   onStep?: () => void;
-  /** 左侧「文件」页签里点了某条流程：切过去打开它 */
-  onOpenFlow?: (id: string) => void;
-  /** 目录树改了归属 / 删了文件夹后，让外层重新拉流程列表 */
-  onFlowsChanged?: () => void;
+
 }
 
-export default function FlowCanvas(props: Props) {
+/**
+ * 命令句柄：侧边栏（在画布外）需要触发「添加节点 / 拖放到坐标」，
+ * 而这两件事的实现在画布内部（依赖 nodes/entryId 状态）。
+ * 通过 ref 暴露，避免把节点状态提升到外壳。
+ */
+export interface FlowCanvasApi {
+  /** 点击节点面板项：在自动排位处添加 */
+  addNode: (type: string, prefill?: Record<string, unknown>) => void;
+  /** 节点面板拖拽松手：在屏幕坐标处添加 */
+  dropNodeAt: (
+    type: string,
+    clientX: number,
+    clientY: number,
+    prefill?: Record<string, unknown>
+  ) => void;
+}
+
+const FlowCanvasWithApi = forwardRef<FlowCanvasApi, Props>(function FlowCanvas(
+  props,
+  ref
+) {
   return (
     <ReactFlowProvider>
-      <CanvasInner {...props} />
+      <CanvasInner {...props} innerRef={ref} />
     </ReactFlowProvider>
   );
-}
+});
+export default FlowCanvasWithApi;
 
 function CanvasInner({
   flow,
@@ -135,8 +179,10 @@ function CanvasInner({
   progress,
   onResume,
   onStep,
-  onOpenFlow,
-  onFlowsChanged,
+  innerRef,
+  histOpen,
+  onOpenHistory,
+  onNav,
 }: Props) {
   const { t } = useI18n();
   const [nodes, setNodes, onNodesChange] = useNodesState<CanvasNode>(
@@ -168,6 +214,13 @@ function CanvasInner({
   const [paramsOpen, setParamsOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
+  /**
+   * 自动保存失败的那份内容指纹。
+   *
+   * 同一份内容失败后不再自动重试，否则磁盘满 / 内容不合法时会每秒撞一次墙。
+   * 用户再改动内容、指纹变了，自动保存就重新开始。
+   */
+  const failedSave = useRef<string | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   /**
@@ -511,6 +564,27 @@ function CanvasInner({
     [rf, addNode]
   );
 
+  // 侧边栏命令句柄：镜像最新的 addNode / dropNodeAt（回调随状态重建，
+  // 句柄里经 ref 间接调用，保证外壳拿到的方法永远是最新闭包）
+  const addNodeRef = useRef(addNode);
+  addNodeRef.current = addNode;
+  const dropNodeAtRef = useRef(dropNodeAt);
+  dropNodeAtRef.current = dropNodeAt;
+  useImperativeHandle(
+    innerRef,
+    () => ({
+      addNode: (type: string, prefill?: Record<string, unknown>) =>
+        addNodeRef.current(type, undefined, prefill),
+      dropNodeAt: (
+        type: string,
+        clientX: number,
+        clientY: number,
+        prefill?: Record<string, unknown>
+      ) => dropNodeAtRef.current(type, clientX, clientY, prefill),
+    }),
+    []
+  );
+
   const patchNode = useCallback(
     (id: string, patch: Record<string, unknown>) => {
       // 同一个节点的连续编辑合并成一条撤销记录（见 `typing`）
@@ -666,19 +740,47 @@ function CanvasInner({
     [flow, entryId, params, nodes, edges]
   );
 
-  const save = useCallback(async () => {
-    setSaving(true);
-    try {
-      await onSave(build());
-      setDirty(false);
-      setToast(t("已保存"));
-      window.setTimeout(() => setToast(null), 1600);
-    } catch (e) {
-      setErrors([String(e)]);
-    } finally {
-      setSaving(false);
-    }
-  }, [build, onSave]);
+  /**
+   * 保存。`silent` 给自动保存用：写盘成功不弹「已保存」，
+   * 免得编辑过程中每停一下都在画布上闪一条提示。
+   */
+  const save = useCallback(
+    async (opts?: { silent?: boolean }) => {
+      const captured = build();
+      setSaving(true);
+      try {
+        await onSave(captured);
+        setDirty(false);
+        failedSave.current = null;
+        if (!opts?.silent) {
+          setToast(t("已保存"));
+          window.setTimeout(() => setToast(null), 1600);
+        }
+      } catch (e) {
+        if (opts?.silent) failedSave.current = JSON.stringify(captured);
+        setErrors([String(e)]);
+      } finally {
+        setSaving(false);
+      }
+    },
+    [build, onSave, t]
+  );
+
+  /**
+   * 自动保存：改动停下 800ms 后静默写盘。
+   *
+   * 以前只有 ⌘S / 「保存」按钮才写内容，编辑一半切去别的流程，回来发现改动
+   * 全没了。坐标早就是自动保存的，内容没道理还要人记着按快捷键。
+   * 用防抖而不是每次变更都写：拖拽、连续输入都会在短时间内触发很多次。
+   */
+  useEffect(() => {
+    if (!dirty || saving) return;
+    const pending = JSON.stringify(build());
+    // 这份内容已经自动保存失败过：等用户改动（指纹变化）后再试
+    if (failedSave.current === pending) return;
+    const timer = window.setTimeout(() => void save({ silent: true }), 800);
+    return () => window.clearTimeout(timer);
+  }, [dirty, saving, build, save]);
 
   // ⌘S / Ctrl+S 保存。输入框里也接管——按保存时不该被"正在打字"拦住；
   // preventDefault 顺便挡掉 WebView 自带的"保存网页"。
@@ -800,19 +902,92 @@ function CanvasInner({
 
   return (
     <div className="canvas-layout">
-      {/* 目录树只在流程列表真的变了才重新拉：id + 名字当作版本号，
-          改名也算变化（文件名跟着改，树要重画） */}
-      <NodePalette
-        onAdd={(type, prefill) => addNode(type, undefined, prefill)}
-        onDropAt={dropNodeAt}
-        selectedFlowId={flow.id}
-        onOpenFlow={onOpenFlow}
-        flowsVersion={flows.map((f) => `${f.id}:${f.name}`).join("|")}
-        onFlowsChanged={onFlowsChanged}
-      />
-
       <div className="canvas-main">
         <div className="canvas-toolbar">
+          {/* 主页按钮：画布模式下侧边栏被节点库占用，这是回到概览主页的显眼入口 */}
+          {onNav && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="shrink-0"
+              title={t("回到概览主页")}
+              aria-label={t("回到概览主页")}
+              onClick={() => onNav("dashboard")}
+            >
+              <Icon name="grid" size={14} strokeWidth={2} />
+            </Button>
+          )}
+          {/* 导航入口收进这个 ☰ 菜单（概览之外的所有页面） */}
+          {onNav && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  className="shrink-0"
+                  title={t("导航：概览 / RPABot / 模板库 / 录制器 / 定时任务 / 插件市场 / 拾取器 / 全局变量 / 设置")}
+                  aria-label={t("导航")}
+                >
+                  <Icon name="collapse" size={14} strokeWidth={2} />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                <DropdownMenuItem onSelect={() => onNav("dashboard")}>
+                  <Icon name="grid" size={12} strokeWidth={1.9} />
+                  <span>{t("概览")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("rpabot")}>
+                  <Icon name="robot" size={12} strokeWidth={1.9} />
+                  <span>{t("RPABot")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("templates")}>
+                  <Icon name="layers" size={12} strokeWidth={1.9} />
+                  <span>{t("模板库")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("recorder")}>
+                  <Icon name="record" size={12} strokeWidth={1.9} />
+                  <span>{t("录制器")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("schedules")}>
+                  <Icon name="clock" size={12} strokeWidth={1.9} />
+                  <span>{t("定时任务")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("market")}>
+                  <Icon name="plug" size={12} strokeWidth={1.9} />
+                  <span>{t("插件市场")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("inspector")}>
+                  <Icon name="crosshair" size={12} strokeWidth={1.9} />
+                  <span>{t("拾取器")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("globals")}>
+                  <Icon name="variable" size={12} strokeWidth={1.9} />
+                  <span>{t("全局变量")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => onNav("settings")}>
+                  <Icon name="settings" size={12} strokeWidth={1.9} />
+                  <span>{t("设置")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (hasLink(LINKS.docs)) void api.openExternal(LINKS.docs).catch(() => {});
+                  }}
+                >
+                  <Icon name="book" size={12} strokeWidth={1.9} />
+                  <span>{t("使用文档")}</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (hasLink(LINKS.repo)) void api.openExternal(LINKS.repo).catch(() => {});
+                  }}
+                >
+                  <Icon name="github" size={12} strokeWidth={1.9} />
+                  <span>{t("GitHub 仓库")}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           <span className="canvas-title">{flow.name}</span>
           {dirty && (
             <Badge variant="outline" className="border-[var(--warn)]/30 bg-[var(--warn-soft)] text-[var(--warn)]">
@@ -866,6 +1041,15 @@ function CanvasInner({
           </Button>
           <Button
             size="sm"
+            variant={histOpen ? "secondary" : "outline"}
+            onClick={onOpenHistory}
+            title={t("版本历史：每次保存自动存一份，可随时回退")}
+          >
+            <Icon name="history" size={12} strokeWidth={2.2} />
+            {t("历史")}
+          </Button>
+          <Button
+            size="sm"
             variant="outline"
             className={dryRun ? WARN : undefined}
             onClick={() => setDryRun((v) => !v)}
@@ -874,7 +1058,7 @@ function CanvasInner({
             <Icon name="shield" size={12} />
             {dryRun ? t("演练中") : t("演练")}
           </Button>
-          <Button size="sm" variant="outline" onClick={save} disabled={saving || !dirty}>
+          <Button size="sm" variant="outline" onClick={() => void save()} disabled={saving || !dirty}>
             <Icon name="save" size={12} />
             {saving ? t("保存中") : t("保存")}
           </Button>

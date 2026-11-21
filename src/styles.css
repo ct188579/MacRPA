@@ -292,7 +292,7 @@ input[type="radio"] {
   /* 卡片不再带投影。一屏十几张卡各自飘着，等于没有层级；
      浮起来这件事应该只属于"真的浮在内容之上"的东西（面板 / 菜单 / 确认框）。 */
   box-shadow: none;
-  transition: border-color 0.18s var(--ease), box-shadow 0.18s var(--ease);
+  transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
 .card-hover:hover {
@@ -344,7 +344,7 @@ input[type="radio"] {
   background: var(--panel);
   cursor: pointer;
   text-align: left;
-  transition: border-color 0.16s var(--ease), background 0.16s var(--ease);
+  transition: border-color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .lang-opt:hover {
@@ -381,7 +381,7 @@ input[type="radio"] {
   background: transparent;
   color: #fff;
   align-self: center;
-  transition: background 0.16s var(--ease), border-color 0.16s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
 .lang-opt-check.is-on {
@@ -403,7 +403,7 @@ input[type="radio"] {
   border-radius: 999px;
   background: var(--line-2);
   cursor: pointer;
-  transition: background 0.16s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .toggle::after {
@@ -416,7 +416,7 @@ input[type="radio"] {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
-  transition: transform 0.16s var(--ease);
+  transition: transform 0.15s var(--ease);
 }
 
 .toggle.is-on {
@@ -948,7 +948,7 @@ input[type="radio"] {
 }
 
 .table tbody tr {
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .table tbody tr:hover {
@@ -975,7 +975,7 @@ input[type="radio"] {
   display: flex;
   align-items: center;
   gap: 10px;
-  transition: background 0.14s var(--ease), box-shadow 0.16s var(--ease);
+  transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
 .list-item:hover {
@@ -1009,8 +1009,8 @@ input[type="radio"] {
   background: var(--panel-3);
   outline: none;
   min-width: 0;
-  transition: background 0.16s var(--ease), box-shadow 0.16s var(--ease),
-    border-color 0.16s var(--ease);
+  transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease),
+    border-color 0.15s var(--ease);
 }
 
 .input::placeholder {
@@ -1021,12 +1021,12 @@ input[type="radio"] {
   background: #eaedf4;
 }
 
-/* 焦点是"白底 + 实描边 + 一圈很淡的光晕"，三层一起说"光标在这里"。
-   光晕不参与布局，所以不会把旁边的元素挤动。 */
+/* 焦点只换成白底 + 一条中性浅灰描边：原来那圈品牌蓝在浅色面板上太抢眼，
+   尤其表单里几个输入框并排时，满屏蓝框反而看不出光标在哪。 */
 .input:focus {
   background: #fff;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(17, 24, 133, 0.16);
+  border-color: var(--line-2);
+  box-shadow: none;
 }
 
 .select {
@@ -1036,8 +1036,8 @@ input[type="radio"] {
   padding: 0 8px;
   background: var(--panel-3);
   outline: none;
-  transition: background 0.16s var(--ease), border-color 0.16s var(--ease),
-    box-shadow 0.16s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease),
+    box-shadow 0.15s var(--ease);
 }
 
 .select:hover {
@@ -1046,8 +1046,8 @@ input[type="radio"] {
 
 .select:focus {
   background: #fff;
-  border-color: var(--brand);
-  box-shadow: 0 0 0 3px rgba(17, 24, 133, 0.16);
+  border-color: var(--line-2);
+  box-shadow: none;
 }
 
 .textarea {
@@ -1077,7 +1077,7 @@ input[type="radio"] {
   border-radius: 7px;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .tree-row:hover {
@@ -1211,7 +1211,7 @@ input[type="radio"] {
 /* 流程文件树：目录行 / 文件行 / 根目录行 */
 .ft-dir,
 .ft-file {
-  transition: background 0.14s var(--ease), color 0.14s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 .ft-dir:hover {
   background: var(--panel-3);
@@ -1222,7 +1222,7 @@ input[type="radio"] {
 
 /* 模板库条目（active 态是 accent-soft，hover 用中性灰压一档） */
 .lib-item {
-  transition: background 0.14s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 .lib-item:not(.active):hover {
   background: var(--panel-2);
@@ -1240,7 +1240,7 @@ input[type="radio"] {
 
 /* 属性面板 $ 变量补全候选 */
 .var-suggest-item {
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 .var-suggest-item:hover {
   background: var(--panel-3);
@@ -1253,7 +1253,7 @@ input[type="radio"] {
 
 /* 录制器勾选行 */
 .rec-check {
-  transition: background 0.14s var(--ease);
+  transition: background 0.15s var(--ease);
   border-radius: var(--r-1);
 }
 .rec-check:hover {
@@ -1381,7 +1381,7 @@ input[type="radio"] {
   font-weight: 500;
   pointer-events: none;
   box-shadow: var(--shadow-2);
-  animation: fadeIn 0.18s var(--ease);
+  animation: fadeIn 0.15s var(--ease);
 }
 
 /* ---------------------------------------------------------------- 框选
@@ -1425,7 +1425,7 @@ input[type="radio"] {
   border-radius: 999px;
   box-shadow: var(--shadow-2);
   z-index: 6;
-  animation: fadeIn 0.14s var(--ease);
+  animation: fadeIn 0.15s var(--ease);
 }
 
 .multi-bar-count {
@@ -1529,7 +1529,7 @@ input[type="radio"] {
   background: transparent;
   color: var(--ink-2);
   font-size: 11.5px;
-  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .palette-tab.active {
@@ -1566,7 +1566,7 @@ input[type="radio"] {
   font-weight: 600;
   cursor: pointer;
   border-radius: 8px;
-  transition: background 0.14s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .palette-group-title:hover {
@@ -1614,7 +1614,7 @@ input[type="radio"] {
   cursor: grab;
   user-select: none;
   -webkit-user-select: none;
-  transition: background 0.13s var(--ease), transform 0.13s var(--ease);
+  transition: background 0.15s var(--ease), transform 0.15s var(--ease);
 }
 
 .palette-item:hover {
@@ -1781,7 +1781,7 @@ body.node-dragging {
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .palette-seg-btn:hover {
@@ -1826,7 +1826,7 @@ body.node-dragging {
   font-size: 11.5px;
   font-weight: 600;
   cursor: default;
-  transition: background 0.14s var(--ease), box-shadow 0.14s var(--ease);
+  transition: background 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
 .ft-root-name {
@@ -1864,7 +1864,7 @@ body.node-dragging {
   color: var(--ink-3);
   cursor: pointer;
   padding: 0;
-  transition: background 0.13s var(--ease), color 0.13s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .ft-act:hover {
@@ -1888,6 +1888,13 @@ body.node-dragging {
 .ft-search {
   position: relative;
   padding: 0 9px 7px;
+}
+
+/* 图标按输入框居中，而不是按「输入框 + 底部留白」的整块容器居中：
+   容器多了 7px 下内边距，用 top: 50% 会整体偏低半行。 */
+.ft-search .palette-search-icon {
+  top: 13.5px;
+  transform: translateY(-50%);
 }
 
 .ft-search .input {
@@ -1917,7 +1924,11 @@ body.node-dragging {
   user-select: none;
   -webkit-user-select: none;
   outline: none;
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
+}
+
+.ft-row:active {
+  background: var(--panel-3);
 }
 
 .ft-row:hover {
@@ -1957,7 +1968,7 @@ body.node-dragging {
   justify-content: center;
   color: var(--ink-3);
   transform: rotate(-90deg);
-  transition: transform 0.18s var(--ease);
+  transition: transform 0.15s var(--ease);
 }
 
 .ft-caret.open {
@@ -2134,7 +2145,7 @@ body.node-dragging {
   border: 1px solid rgba(16, 24, 40, 0.09);
   box-shadow: 0 20px 48px -16px rgba(16, 24, 40, 0.36), 0 2px 8px rgba(16, 24, 40, 0.06);
   backdrop-filter: blur(20px);
-  animation: ctx-in 0.12s var(--ease);
+  animation: ctx-in 0.15s var(--ease);
 }
 
 @keyframes ctx-in {
@@ -2248,7 +2259,7 @@ body.node-dragging {
   display: flex;
   flex-direction: column;
   min-height: 0;
-  z-index: 6;
+  z-index: 40;
   overflow: hidden;
   animation: slideInRight 0.22s var(--ease);
 }
@@ -2476,12 +2487,10 @@ body.node-dragging {
   /* 不能用 overflow:hidden —— 右上角「从这里运行」按钮要探出卡片边界，
      一旦裁剪就永远看不见。左侧色条的圆角改由 .rf-node-bar 自己承担。 */
   overflow: visible;
-  transition: box-shadow 0.18s var(--ease), transform 0.18s var(--ease),
-    border-color 0.18s var(--ease);
+  transition: box-shadow 0.15s var(--ease), border-color 0.15s var(--ease);
 }
 
 .rf-node:hover {
-  transform: translateY(-1px);
   box-shadow: 0 3px 8px rgba(16, 24, 40, 0.07), 0 12px 26px -10px rgba(16, 24, 40, 0.32);
 }
 
@@ -2507,7 +2516,7 @@ body.node-dragging {
   cursor: pointer;
   opacity: 0;
   transform: scale(0.85);
-  transition: opacity 0.14s var(--ease), transform 0.14s var(--ease);
+  transition: opacity 0.15s var(--ease), transform 0.15s var(--ease);
   z-index: 2;
 }
 
@@ -2539,7 +2548,7 @@ body.node-dragging {
   cursor: pointer;
   z-index: 3;
   opacity: 0;
-  transition: opacity 0.12s var(--ease), background 0.12s var(--ease);
+  transition: opacity 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .rf-node:hover .rf-bp,
@@ -2626,7 +2635,7 @@ body.node-dragging {
   border: 1px solid rgba(224, 163, 0, 0.35);
   background: rgba(255, 193, 7, 0.1);
   border-radius: var(--radius-sm);
-  animation: panelUp 0.16s var(--ease);
+  animation: panelUp 0.15s var(--ease);
 }
 
 .var-chips {
@@ -2802,7 +2811,7 @@ body.node-dragging {
   border-bottom: 1px solid var(--line);
   width: 26px;
   height: 26px;
-  transition: background 0.14s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .react-flow__controls-button:hover {
@@ -2949,10 +2958,10 @@ body.node-dragging {
 .lib-tpl {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
+  gap: 10px;
+  padding: 18px 18px 16px;
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--panel);
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
@@ -3030,7 +3039,7 @@ body.node-dragging {
   cursor: pointer;
   text-align: left;
   color: var(--ink);
-  transition: background 0.13s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .lib-item.active {
@@ -3047,7 +3056,7 @@ body.node-dragging {
 
 .lib-row-export {
   opacity: 0.42;
-  transition: opacity 0.12s var(--ease);
+  transition: opacity 0.15s var(--ease);
 }
 
 .lib-row:hover .lib-row-export,
@@ -3234,7 +3243,7 @@ body.node-dragging {
   gap: 10px;
   padding: 10px 12px;
   border-bottom: 1px solid rgba(16, 24, 40, 0.04);
-  transition: background 0.14s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .hist-item:hover {
@@ -3246,7 +3255,7 @@ body.node-dragging {
 .hist-restore {
   flex: 0 0 auto;
   opacity: 0.45;
-  transition: opacity 0.14s var(--ease);
+  transition: opacity 0.15s var(--ease);
 }
 
 .hist-item:hover .hist-restore,
@@ -3370,8 +3379,8 @@ body.node-dragging {
   background: #fff;
   color: var(--ink);
   box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 6px 18px -10px rgba(16, 24, 40, 0.3);
-  transition: transform 0.16s var(--ease), box-shadow 0.2s var(--ease),
-    border-color 0.18s var(--ease), color 0.18s var(--ease), background 0.18s var(--ease);
+  transition: transform 0.15s var(--ease), box-shadow 0.2s var(--ease),
+    border-color 0.15s var(--ease), color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .btn-rec:hover:not(:disabled) {
@@ -3447,8 +3456,8 @@ body.node-dragging {
 .input-flat:focus,
 .select-flat:focus {
   background: #fff;
-  border-color: rgba(17, 24, 133, 0.55);
-  box-shadow: 0 0 0 3px rgba(17, 24, 133, 0.12);
+  border-color: var(--line-2);
+  box-shadow: none;
 }
 
 .select-flat {
@@ -3496,7 +3505,7 @@ body.node-dragging {
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
-  transition: background 0.12s var(--ease), color 0.12s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .rec-op:hover:not(:disabled) {
@@ -3531,7 +3540,7 @@ body.node-dragging {
   border-radius: var(--radius);
   padding: 14px 16px 15px;
   overflow: hidden;
-  transition: border-color 0.18s var(--ease);
+  transition: border-color 0.15s var(--ease);
 }
 
 /* 悬停只加一档描边。统计卡不是可点区域，给它抬升和投影等于在骗用户"这里能点"。 */
@@ -3635,7 +3644,7 @@ body.node-dragging {
   cursor: pointer;
   font-size: 13px;
   color: var(--ink);
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .cmd-item.on {
@@ -3721,9 +3730,9 @@ body.node-dragging {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
-  z-index: 60;
-  transition: box-shadow 0.2s var(--ease), transform 0.18s var(--ease),
-    background 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease);
+  z-index: 30;
+  transition: box-shadow 0.2s var(--ease), transform 0.15s var(--ease),
+    background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 /* 拖动中：去掉所有缓动和悬浮位移，球必须严格跟手 */
@@ -3888,6 +3897,349 @@ body.node-dragging {
   z-index: 80;
 }
 
+/* ---- RPABot 整页 ----
+   同一套对话逻辑搬到主区域。布局照聊天产品：左边一列历史、右边白底对话区，
+   正文居中一列、底部胶囊输入框；气泡形态只在这个页面里启用（浮层仍走"纸面排版"）。 */
+.rpabot-page {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  /* 整页保持纯白：外面那层 --bg 是带蓝的浅灰，聊天页不该跟着变蓝 */
+  background: var(--panel);
+}
+
+/* grid 布局必须带 .main-view 前缀：外层 `.main-view > *`（0,2,0）把直接子元素
+   统一设成 flex column，单独一个 `.rpabot-page` 权重不够，会被它压回去。 */
+.main-view > .rpabot-page {
+  display: grid;
+  /* 左侧固定历史栏，右边剩下的全给对话 */
+  grid-template-columns: 264px minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+/* 正文与输入区共用同一条居中列：780 宽，窄窗口时退化成 20px 边距 */
+.rpabot-page .assistant-msgs {
+  grid-column: 2;
+  grid-row: 1;
+  min-height: 0;
+  padding: 16px max(20px, calc((100% - 780px) / 2)) 10px;
+  background: transparent;
+  border-top: none;
+  gap: 16px;
+}
+
+.rpabot-day {
+  align-self: center;
+  padding: 2px 0 4px;
+  font-size: 11px;
+  color: var(--ink-3);
+}
+
+/* 气泡形态：AI 那条不套卡片，直接白底正文（白底上再套白卡片会有一圈多余的框） */
+.rpabot-page .assistant-avatar {
+  display: none;
+}
+
+.rpabot-page .assistant-row.assistant .assistant-body {
+  flex: initial;
+  max-width: min(660px, 100%);
+}
+
+.rpabot-page .assistant-row .bubble.assistant {
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  border: none;
+}
+
+.rpabot-page .assistant-row .bubble.user {
+  background: var(--panel-3);
+  color: var(--ink);
+  border-bottom-right-radius: 5px;
+}
+
+.rpabot-page .assistant-foot {
+  grid-column: 2;
+  grid-row: 2;
+  padding: 0 max(20px, calc((100% - 780px) / 2)) 16px;
+  background: var(--panel);
+  border-top: none;
+}
+
+.rpabot-page .assistant-composer {
+  border-radius: 18px;
+  box-shadow: var(--shadow-2);
+}
+
+/* 聚焦态不加蓝色光晕，但胶囊原有的投影要留着，否则一聚焦整条会"塌"下去 */
+.rpabot-page .assistant-composer:focus-within {
+  box-shadow: var(--shadow-2);
+}
+
+/* 整页不需要"小助手已就绪"那一行：模型选择已经进了胶囊 */
+.rpabot-page .assistant-status {
+  display: none;
+}
+
+/* 历史浮层跟着页头高度走 */
+.rpabot-page .assistant-history {
+  inset: 52px 0 0 0;
+}
+
+/* ---- 左侧历史栏 ----
+   顶部品牌行，往下是新对话胶囊，再往下按时间分组列会话。
+   白底 + 一条右分隔线，和右边对话区用线分开（不靠底色差）。 */
+.rpabot-side {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  padding: 12px 10px 16px;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+  overflow-y: auto;
+}
+
+.rpabot-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px 4px;
+  font-size: 13.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ink);
+}
+
+.rpabot-brand img {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  display: block;
+}
+
+.rpabot-new {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--ink);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.rpabot-new:hover:not(:disabled) {
+  background: var(--panel-3);
+  border-color: var(--ink-3);
+}
+
+.rpabot-new:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.rpabot-sessions {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+}
+
+.rpabot-group {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rpabot-group-label {
+  padding: 0 8px 5px;
+  font-size: 10.5px;
+  font-weight: 550;
+  color: var(--ink-3);
+}
+
+/* 一行会话 = 标题按钮 + 悬停才出现的删除键。
+   外层只是定位与底色，文字样式都在标题按钮上（button 里不能再套 button）。 */
+.rpabot-item {
+  display: flex;
+  align-items: center;
+  border-radius: 8px;
+  color: var(--ink-2);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.rpabot-item:hover,
+.rpabot-item:focus-within {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+.rpabot-item.active {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+.rpabot-item-open {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 7px 4px 7px 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.4;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.rpabot-item.active .rpabot-item-open {
+  font-weight: 600;
+}
+
+.rpabot-item-open:disabled,
+.rpabot-item-del:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.rpabot-item-del {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 auto;
+  margin-right: 4px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  /* 平时隐藏：一列叉号会把会话标题挤短，也让列表看起来像"待清理" */
+  opacity: 0;
+  transition: opacity 0.12s var(--ease), background 0.15s var(--ease),
+    color 0.15s var(--ease);
+}
+
+.rpabot-item:hover .rpabot-item-del,
+.rpabot-item:focus-within .rpabot-item-del {
+  opacity: 1;
+}
+
+.rpabot-item-del:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.rpabot-empty {
+  padding: 8px;
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+/* ---- 胶囊输入框 ----
+   整页形态把原来的「上面 textarea、下面一行按钮」压成一条横胶囊：
+   [+] 输入框 [模型] [麦] [发送]。
+   窄窗口时最右边那排按钮先被挤掉宽度，输入框吃掉剩下的空间。
+   选择器都带 `.rpabot-page`：上面 `.rpabot-page .assistant-composer`
+   那条基础样式权重相同，靠顺序放在后面才能覆盖。 */
+.rpabot-page .rpabot-composer {
+  flex-direction: row;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 7px 8px 7px 8px;
+  border-radius: 999px;
+}
+
+/* 待发缩略图独占一行，免得把胶囊撑成圆角方块 */
+.rpabot-page .rpabot-composer .assistant-thumbs {
+  flex: 1 0 100%;
+  order: -1;
+  padding: 2px 4px 6px;
+}
+
+.rpabot-page .rpabot-composer .assistant-input {
+  flex: 1 1 0;
+  /* 基础样式里是 width:100%，作为 flex 子项会按整行宽度算基础尺寸，
+     直接把胶囊挤成三行；这里退回 auto 才能和左右按钮待在同一行。 */
+  width: auto;
+  min-width: 0;
+  min-height: 26px;
+  padding: 4px 4px 3px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.rpabot-page .rpabot-composer .assistant-composer-bar {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+/* 胶囊里的文件按钮：去掉方框，纯图标，和右侧那排键同一视觉重量 */
+.rpabot-page .rpabot-composer .assistant-attach {
+  width: 30px;
+  height: 30px;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+}
+
+.rpabot-page .rpabot-composer .assistant-attach:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+.rpabot-page .rpabot-composer .assistant-model-chip {
+  height: 26px;
+  max-width: 130px;
+  padding: 0 6px;
+  border-radius: 999px;
+}
+
+.rpabot-page .rpabot-composer .assistant-send {
+  width: 30px;
+  height: 30px;
+}
+
+/* 语音输入：默认只是一个灰色图标键，正在听时才用品牌色告诉用户"在录" */
+.rpabot-mic {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ink-3);
+  cursor: pointer;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.rpabot-mic:hover:not(:disabled) {
+  background: var(--panel-3);
+  color: var(--ink);
+}
+
+.rpabot-mic.listening {
+  background: var(--brand);
+  color: #fff;
+}
+
 /* 聊天历史：覆盖消息区与输入区，页头保持可点（放大 / 关闭仍在） */
 .assistant-history {
   position: absolute;
@@ -4027,7 +4379,7 @@ body.node-dragging {
   font-size: 11px;
   font-weight: 550;
   cursor: pointer;
-  transition: background 0.12s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .think-toggle:hover {
@@ -4040,7 +4392,7 @@ body.node-dragging {
 }
 
 .think-chevron {
-  transition: transform 0.16s var(--ease);
+  transition: transform 0.15s var(--ease);
 }
 
 .think-chevron.open {
@@ -4324,11 +4676,11 @@ body.node-dragging {
 }
 
 .thinking-dots i:nth-child(2) {
-  animation-delay: 0.16s;
+  animation-delay: 0.15s;
 }
 
 .thinking-dots i:nth-child(3) {
-  animation-delay: 0.32s;
+  animation-delay: 0.3s;
 }
 
 @keyframes assistant-bounce {
@@ -4546,9 +4898,16 @@ body.node-dragging {
   transition: border-color 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 
+/* 聚焦时不做任何变色：原来那圈品牌蓝描边 + 光晕在白色聊天页上太抢眼，
+   光标进入输入框本身已经足够说明"可以打字了"。 */
 .assistant-composer:focus-within {
-  border-color: rgba(17, 24, 133, 0.5);
-  box-shadow: 0 0 0 3px rgba(17, 24, 133, 0.12);
+  border-color: var(--line-2);
+  box-shadow: none;
+}
+
+/* 输入框自己也不再叠全站那圈 2px 品牌蓝 outline（Tab 进来时会露出来） */
+.assistant-input:focus-visible {
+  outline: none;
 }
 
 /* 文本域：无边框、随内容长高（高度由组件量 scrollHeight 写入），封顶后自己滚。
@@ -4703,7 +5062,7 @@ body.node-dragging {
   font-size: 11.5px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s var(--ease), color 0.12s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .assistant-model-opt:hover {
@@ -5042,7 +5401,7 @@ body.node-dragging {
   font-size: 11.5px;
   color: var(--ink-2);
   cursor: pointer;
-  transition: background 0.14s var(--ease), color 0.14s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .market-tab:hover {
@@ -5086,7 +5445,7 @@ body.node-dragging {
   cursor: pointer;
   flex: 0 0 auto;
   padding: 0;
-  transition: background 0.16s var(--ease);
+  transition: background 0.15s var(--ease);
 }
 
 .market-switch span {
@@ -5098,7 +5457,7 @@ body.node-dragging {
   border-radius: 50%;
   background: #fff;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
-  transition: transform 0.16s var(--ease);
+  transition: transform 0.15s var(--ease);
 }
 
 .market-switch.on {
@@ -5256,7 +5615,7 @@ body.node-dragging {
   font-weight: 550;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.16s var(--ease), background 0.16s var(--ease);
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
 }
 
 .settings-tab:hover {
@@ -5295,7 +5654,7 @@ body.node-dragging {
   background: transparent;
   color: var(--ink-3);
   cursor: pointer;
-  transition: background 0.16s var(--ease), color 0.16s var(--ease);
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
 }
 
 .sheet-x:hover {
@@ -5379,5 +5738,606 @@ body.node-dragging {
     gap: 7px;
   }
 }
+
+  /* ---- 属性面板 v2（结构重设计）----
+     头部 = 可编辑节点名 + 分类点 + id；执行策略/调试/高级收进折叠区；
+     试跑 + 删除固定沉底。全部走现有语义 token，不引入新色值。 */
+  .inspector-head-v2 {
+    gap: 8px;
+    padding: 10px 12px 8px 14px;
+  }
+
+  .inspector-cat-dot {
+    width: 8px;
+    height: 8px;
+    flex: 0 0 8px;
+    border-radius: 999px;
+  }
+
+  /* 节点名输入框：平时透明无边框（像标题），悬停浅底、聚焦转字段态 */
+  .inspector-name {
+    flex: 1;
+    min-width: 0;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md, 8px);
+    background: transparent;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.1px;
+    transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+  }
+
+  .inspector-name:hover {
+    background: var(--panel-2);
+  }
+
+  .inspector-name:focus {
+    background: var(--panel);
+    border-color: var(--line-2);
+    outline: none;
+  }
+
+  .inspector-meta {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 14px 8px;
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  /* 警告框内衬：它挂在 scroll 容器下（容器无水平 padding），
+     与字段区的 14px 内边距对齐；顶部和元信息行之间留 6px。 */
+  .inspector-note {
+    margin: 14px 14px 10px;
+  }
+
+  /* scroll 区顶部留白：没有 note/警示条时，字段区也不至于贴着元信息行 */
+  .inspector-scroll {
+    padding-top: 8px;
+  }
+
+  .inspector-meta-sep {
+    opacity: 0.6;
+  }
+
+  /* id 胶囊：看着是文字，点了才复制 */
+  .inspector-id {
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--ink-3);
+    cursor: pointer;
+    transition: color 0.15s var(--ease);
+  }
+
+  .inspector-id:hover {
+    color: var(--ink);
+  }
+
+  /* 未配置目标：可点击的警示条，点了滚到目标字段 */
+  .inspector-target-alert {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    width: auto;
+    margin: 0 14px 10px;
+    padding: 9px 11px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: var(--warn-soft);
+    color: var(--ink);
+    font-size: 12px;
+    line-height: 1.5;
+    text-align: left;
+    cursor: pointer;
+    transition: filter 0.15s var(--ease);
+  }
+
+  .inspector-target-alert:hover {
+    filter: brightness(0.97);
+  }
+
+  .inspector-target-alert:active {
+    filter: brightness(0.94);
+  }
+
+  .inspector-target-alert-mark {
+    display: grid;
+    place-items: center;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+    border-radius: 999px;
+    background: var(--warn);
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+  }
+
+  /* 折叠区 */
+  .inspector-disclosure {
+    border-top: 1px solid var(--line);
+  }
+
+  .inspector-disclosure-head {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .inspector-disclosure-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .inspector-disclosure-summary {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    color: var(--ink-3);
+    text-align: right;
+  }
+
+  .inspector-disclosure-caret {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+
+  .inspector-disclosure-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 2px 14px 12px;
+  }
+
+  .inspector-hint {
+    font-size: 12px;
+    line-height: 1.55;
+    color: var(--ink-3);
+  }
+
+  .inspector-id-row {
+    margin: 0;
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  /* 底部动作条：固定沉底，试跑 + 删除 */
+  .inspector-foot {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+  }
+
+  /* 面板内直挂的警告框（如通知权限卡）：和上方字段之间留出呼吸空间。
+     它们是 section 的直接子元素，没有自己的上边距。 */
+  .inspector-section > [data-slot="alert"] {
+    margin-top: 14px;
+  }
+
+  .inspector-scroll [data-field-anchor] {
+    scroll-margin: 16px 0;
+  }
+
+  /* ---- 左栏「当前流程卡」----
+     文件/节点双页签改为：顶部一块当前流程卡（收起 = 一行流程名，
+     展开 = 完整文件树），流程上下文不再随页签消失。 */
+  .palette-flowcard {
+    flex: 0 0 auto;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .palette-flowcard-head {
+    display: flex;
+    width: 100%;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 12px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 0.15s var(--ease);
+  }
+
+  .palette-flowcard-head:hover {
+    background: var(--panel-2);
+  }
+
+  .palette-flowcard-head:active {
+    background: var(--panel-3);
+  }
+
+  .palette-flowcard-caret {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+
+  .palette-flowcard-ico {
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+  }
+
+  .palette-flowcard-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  .palette-flowcard-files {
+    height: 300px;
+    border-top: 1px solid var(--line);
+  }
+
+  /* ---- 应用侧边栏（agentic 外壳）----
+     导航在顶部，节点库/文件树在下方（画布的拖拽源），
+     底部是全局工具。主区域在侧边栏右侧整块切换。 */
+  .sidebar {
+    width: 248px;
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    background: var(--panel);
+    border-right: 1px solid var(--line);
+    /* 折叠/展开：宽度 200ms 收拢（BoardUI 的弹层时长档），
+       overflow hidden 让文字在动画期间被平滑裁切而不是换行跳动 */
+    transition: width 0.2s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .sidebar-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px 8px 14px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar-head .brand-mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 5px;
+  }
+
+  .sidebar-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    letter-spacing: -0.1px;
+    color: var(--ink);
+  }
+
+  .sidebar-count {
+    margin-left: auto;
+    font-size: 10.5px;
+    color: var(--ink-3);
+  }
+
+  .sidebar-nav {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .sidebar-nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    padding: 7px 10px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: none;
+    cursor: pointer;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .sidebar-nav-item:hover {
+    background: var(--panel-2);
+    color: var(--ink);
+  }
+
+  .sidebar-nav-item:active {
+    background: var(--panel-3);
+  }
+
+  .sidebar-nav-item.is-active {
+    background: var(--brand-soft);
+    color: var(--brand-ink);
+    font-weight: 600;
+  }
+
+  .sidebar-nav-item.is-active svg {
+    color: var(--brand);
+  }
+
+  .sidebar-nav-label {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .sidebar-nav-badge {
+    font-size: 10px;
+    color: var(--ink-3);
+  }
+
+  .sidebar-body {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 节点库进入侧边栏后铺满剩余高度，去掉独立列的宽度与右边框 */
+  .sidebar-body .palette {
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    border-right: 0;
+  }
+
+  .sidebar-foot {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .sidebar-foot-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: none;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--ink-2);
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .sidebar-foot-btn:hover {
+    background: var(--panel-2);
+    color: var(--ink);
+  }
+
+  .sidebar-foot-ico {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: none;
+    cursor: pointer;
+    color: var(--ink-3);
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .sidebar-foot-ico:hover {
+    background: var(--panel-2);
+    color: var(--ink);
+  }
+
+  .sidebar-foot-sep {
+    width: 1px;
+    height: 14px;
+    background: var(--line);
+    margin-left: auto;
+  }
+
+  /* ---- 主区域视图切换 ----
+     画布视图用 display:none 隐藏保活（React 树不卸载）；
+     其它视图占满剩余空间，面板内部的 .content 自行滚动。 */
+  .canvas-view {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main-view {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .main-view > * {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .main-view .content {
+    flex: 1;
+    overflow-y: auto;
+  }
+
+  /* 外壳行：侧边栏 + 主区域横向排列，占满 .main 剩余高度 */
+  .shell {
+    flex: 1;
+    display: flex;
+    min-height: 0;
+    width: 100%;
+  }
+
+  /* 侧边栏收起态：图标轨（64px）。文字/角标/节点库全部隐藏，
+     只保留品牌图与导航图标——展开才有节点拖拽源。 */
+  .sidebar.is-collapsed {
+    width: 64px;
+  }
+
+  .sidebar.is-collapsed .sidebar-title,
+  .sidebar.is-collapsed .sidebar-count,
+  .sidebar.is-collapsed .sidebar-nav-label,
+  .sidebar.is-collapsed .sidebar-nav-badge,
+  .sidebar.is-collapsed .sidebar-body,
+  .sidebar.is-collapsed .sidebar-foot-btn span,
+  .sidebar.is-collapsed .sidebar-foot-sep {
+    display: none;
+  }
+
+  .sidebar.is-collapsed .sidebar-foot {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .sidebar.is-collapsed .sidebar-foot-btn {
+    justify-content: center;
+  }
+
+  .sidebar.is-collapsed .sidebar-nav-item {
+    justify-content: center;
+    padding: 8px 0;
+  }
+
+  .sidebar.is-collapsed .sidebar-nav {
+    align-items: center;
+  }
+
+  .sidebar.is-collapsed .sidebar-foot {
+    justify-content: center;
+  }
+
+  .sidebar-collapse-btn {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    margin-left: auto;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+    background: none;
+    cursor: pointer;
+    color: var(--ink-3);
+    transition: background-color 0.15s var(--ease), color 0.15s var(--ease);
+  }
+
+  .sidebar-collapse-btn:hover {
+    background: var(--panel-2);
+    color: var(--ink);
+  }
+
+  /* 模板库主区域视图 */
+  .templates-view .templates-head {
+    gap: 8px;
+    padding: 12px 20px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* 只清掉基础 .lib-head 的底边：padding 交给上面的 .templates-head。
+     这里再写 padding: 0 会把 20px 内边距一起抹掉，图标就贴到窗口边缘了。 */
+  .templates-view .lib-head {
+    border-bottom: 0;
+  }
+
+  .templates-view .lib-search {
+    padding: 4px 20px 14px;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 16px;
+  }
+
+  /* 图标以输入框（高 30px，容器 padding-top 4px）为锚垂直居中，
+     而不是以带不对称 padding 的容器为锚——之前沉到输入框左下角就是这个原因 */
+  .templates-view .lib-search .palette-search-icon {
+    top: 19px;
+    transform: translateY(-50%);
+    left: 30px;
+  }
+
+  .templates-view .lib-tpl-grid {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 6px 24px 20px;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 16px;
+    align-content: start;
+  }
+
+  .templates-view .lib-foot {
+    padding: 8px 20px;
+    border-top: 1px solid var(--line);
+    font-size: 11px;
+    color: var(--ink-3);
+  }
+
+  /* 画布视图：侧边栏整条就是节点库 + 文件（品牌头/导航让位给 ☰ 菜单） */
+  .sidebar-canvas .palette {
+    flex: 1;
+    min-height: 0;
+    width: auto;
+    border-right: 0;
+  }
+
+  /* 全局变量主区域视图：与页头对齐的左右节奏 */
+  .globals-view .lib-head {
+    padding: 12px 20px 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .globals-view .gv-note {
+    margin: 12px 20px 0;
+    padding: 10px 14px;
+    border: 0;
+    border-radius: var(--radius-md, 8px);
+  }
+
+  .globals-view .gv-list {
+    margin: 0 20px;
+    padding: 10px 14px;
+  }
+
+  .globals-view .gv-foot {
+    margin: 0 20px;
+    padding: 10px 14px;
+    border-radius: var(--radius-md, 8px);
+    border-top: 1px solid var(--line);
+    background: var(--panel-2);
+  }
 
 }

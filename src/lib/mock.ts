@@ -1934,31 +1934,6 @@ const MOCK_MCP_CATALOG: McpCatalogEntry[] = [
     ["Markdown", "网页", "PDF"]
   ),
   mcpEntry(
-    "github",
-    "GitHub",
-    "官方参考实现",
-    "dev",
-    "建 issue、查 PR、读仓库。把「发布后自动开一条变更记录」交给它。",
-    "node",
-    {
-      kind: "stdio",
-      command: "npx",
-      args: ["-y", "@modelcontextprotocol/server-github"],
-      env: { GITHUB_PERSONAL_ACCESS_TOKEN: "{{token}}" },
-    },
-    [
-      {
-        key: "token",
-        label: "Personal Access Token",
-        placeholder: "github_pat_...",
-        hint: "只需要 repo 权限；存进本机配置文件（0600），不进流程文件",
-        required: true,
-        secret: true,
-      },
-    ],
-    ["github", "issue"]
-  ),
-  mcpEntry(
     "playwright",
     "Playwright 浏览器",
     "微软",
@@ -2944,9 +2919,9 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
     case "export_flow": {
       const f = flows.find((x) => x.id === args.id);
       if (!f) throw new Error(`流程不存在：${String(args.id)}`);
-      // 浏览器里不能真的写 ~/Downloads，只把"会写到哪"如实回给界面。
+      // 浏览器里不能真的写盘，只把"会写到哪"如实回给界面。
       // 真机上是后端落盘后返回真实路径。
-      return `~/Downloads/${f.name.replace(/[/\\:*?"<>|]/g, "-")}.macrpa.json` as unknown as T;
+      return String(args.path ?? `~/Downloads/${f.name.replace(/[/\\:*?"<>|]/g, "-")}.macrpa.json`) as unknown as T;
     }
 
     case "import_flow": {
@@ -3723,16 +3698,71 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
       return flow as unknown as T;
     }
 
-    // ---- 模板库：浏览器里返回内置的几条，创建时生成一份流程 ----
+    // ---- 模板库：用户另存的排前面，内置的跟在后面 ----
     case "list_templates":
-      return MOCK_TEMPLATES as unknown as T;
+      return [
+        ...loadUserTemplates()
+          .sort((a, b) => a.stem.localeCompare(b.stem))
+          .map(userTemplateMeta),
+        ...MOCK_TEMPLATES,
+      ] as unknown as T;
 
     case "create_from_template": {
-      const t = MOCK_TEMPLATES.find((x) => x.id === args.id);
-      if (!t) throw new Error(`没有 id 为 ${String(args.id)} 的模板`);
-      const flow = flowFromTemplate(t);
+      const id = String(args.id ?? "");
+      let flow: Flow;
+      if (id.startsWith(USER_TPL_PREFIX)) {
+        const tpl = loadUserTemplates().find(
+          (x) => x.stem === id.slice(USER_TPL_PREFIX.length)
+        );
+        if (!tpl) throw new Error(`没有 id 为 ${id} 的模板`);
+        flow = {
+          ...structuredClone(tpl.flow),
+          id: `flow-${Math.random().toString(16).slice(2, 10)}`,
+          version: 1,
+          // 与 Rust 侧一致：模板里的触发器不带走
+          triggers: [{ type: "manual" }],
+        };
+      } else {
+        const tpl = MOCK_TEMPLATES.find((x) => x.id === id);
+        if (!tpl) throw new Error(`没有 id 为 ${id} 的模板`);
+        flow = flowFromTemplate(tpl);
+      }
+      // 真机落盘走 unique_path，同名会自动加后缀；预览里也得这样，
+      // 否则同一个模板用两次就会出现两个同名文件（文件树 key 重复、渲染出双胞胎）
+      const base = flow.name;
+      let name = base;
+      for (let n = 2; flows.some((f) => f.name === name) && n < 999; n += 1) {
+        name = `${base} ${n}`;
+      }
+      flow.name = name;
       storeFlows([...flows, flow]);
       return flow as unknown as T;
+    }
+
+    case "save_flow_as_template": {
+      const src = flows.find((x) => x.id === args.flowId);
+      if (!src) throw new Error(`流程不存在：${String(args.flowId)}`);
+      const name = String(args.name ?? "").trim();
+      if (!name) throw new Error("模板名称不能为空");
+      const description = String(args.description ?? "").trim();
+      const list = loadUserTemplates();
+      // 与 Rust 的 unique_path 一致：同名加序号，绝不覆盖
+      const stem = templateStem(name);
+      let finalStem = stem;
+      for (let n = 2; list.some((x) => x.stem === finalStem) && n < 999; n += 1) {
+        finalStem = `${stem} ${n}`;
+      }
+      const tpl: MockUserTemplate = {
+        stem: finalStem,
+        flow: {
+          ...structuredClone(src),
+          name,
+          description,
+          triggers: [{ type: "manual" }],
+        },
+      };
+      storeUserTemplates([...list, tpl]);
+      return userTemplateMeta(tpl) as unknown as T;
     }
 
     // ---- 局域网共享：浏览器里没有原生选择器，回几个假路径 ----
@@ -3743,7 +3773,7 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
 
     // 保存路径选择器：浏览器没有「存储」对话框，回一个带默认文件名的假路径
     case "pick_save_path":
-      return ("/Users/me/Downloads/" + String(args.default_name ?? "output.png")) as unknown as T;
+      return ("/Users/me/Downloads/" + String(args.defaultName ?? "output.png")) as unknown as T;
 
     case "get_global_vars":
       return { vars: loadGlobals() } as unknown as T;
@@ -3966,7 +3996,7 @@ function flowFromDraft(steps: DraftStep[], name: string): Flow {
 /**
  * 浏览器预览用的官方模板。
  *
- * 内容与 Rust 侧 `crates/macrpa-core/templates/*.json` 对齐（9 条、同名同分类），
+ * 内容与 Rust 侧 `crates/macrpa-core/templates/*.json` 对齐（17 条、同名同分类），
  * 否则浏览器里看到的和桌面端不一致，验收时容易以为漏了模板。
  * 真正的流程 JSON 在 Rust 那边，这里只用于列表展示。
  */
@@ -4052,6 +4082,78 @@ const MOCK_TEMPLATES: TemplateMeta[] = [
     node_count: 5,
     needs: ["AI 模型（对话；向量可选）"],
   },
+  {
+    id: "tpl-desktop-form",
+    name: "桌面表单自动填写（备忘录示例）",
+    category: "桌面",
+    description:
+      "打开备忘录 → 等「新备忘录」按钮出现 → 新建 → 把变量内容写进正文 → 通知。等待 / 点击 / 输入三个基础界面节点串起来的样子，把 App、按钮和输入框换成你自己的就是任意软件的自动填表。目标元素是用拾取器采的，换机器后重新采一遍更稳。",
+    node_count: 5,
+    needs: ["辅助功能"],
+  },
+  {
+    id: "tpl-web-login",
+    name: "网页登录并提交表单",
+    category: "网页",
+    description:
+      "以调试模式打开 Chrome → 进登录页 → 等输入框出现 → 填账号密码 → 点提交 → 断言已跳到目标站点。账号密码放流程变量里，敏感场景建议改成从「全局变量」读，别把密码写进会分享的 JSON。",
+    node_count: 8,
+    needs: ["Chrome / Edge / Chromium"],
+  },
+  {
+    id: "tpl-table-pipeline",
+    name: "表格清洗流水线（读 Excel → 过滤排序去重汇总 → 写回）",
+    category: "数据",
+    description:
+      "读一个 Excel，依次做「过滤掉无效行 → 按金额倒序 → 按订单号去重 → 按城市汇总」，最后写成新的 Excel。六个节点共用一条数据流，每个节点的 into 就是下一个节点的 source——想改哪一步，单独换掉那一个节点就行。",
+    node_count: 7,
+    needs: ["Excel 插件（office-excel）"],
+  },
+  {
+    id: "tpl-ai-table",
+    name: "AI 批量处理表格（逐行分类 / 摘要）",
+    category: "数据",
+    description:
+      "读 Excel，把每一行交给 AI 处理一次，结果写进新列，再落成新文件。示例做的是「把评论分成好评 / 差评 / 中性」；把 prompt 换成翻译、摘要、打标签都行，列名改一下即可。行多时用「限制行数」先试十条，确认效果再全量跑。",
+    node_count: 4,
+    needs: ["Excel 插件（office-excel）", "AI 模型（对话）"],
+  },
+  {
+    id: "tpl-price-watch",
+    name: "网页价格监控（低于阈值才通知）",
+    category: "监控",
+    description:
+      "无头浏览器打开商品页，读出价格文本，用正则抠出数字，低于你设的阈值才推送——平时安静，降价才响。接上「定时任务」就是每小时自动查一次。选择器按目标站点改，价格节点支持 CSS / text= / xpath=。",
+    node_count: 8,
+    needs: ["Chrome / Edge / Chromium"],
+  },
+  {
+    id: "tpl-human-approve",
+    name: "人工确认后再执行",
+    category: "协作",
+    description:
+      "把「机器拿不准、必须人点头」的那一步单独拎出来：先提醒，再挂起等人确认，确认后才执行真正有副作用的动作。挂起期间流程会一直等，点「停止」就放弃；适合发布、转账、群发这类不能出错的场景。",
+    node_count: 4,
+    needs: [],
+  },
+  {
+    id: "tpl-ssh-check",
+    name: "远程服务器巡检（磁盘超 85% 告警）",
+    category: "系统",
+    description:
+      "SSH 登上一台服务器查根分区占用，抠出百分比，超过 85% 才推送告警。密码留空就走本机 SSH 密钥（更安全）；接上「定时任务」就是每天早上的巡检。命令换成 uptime、docker ps 之类同样适用。",
+    node_count: 5,
+    needs: ["SSH 主机"],
+  },
+  {
+    id: "tpl-android-checkin",
+    name: "Android 手机签到（启动 → 点按钮 → 读结果）",
+    category: "手机",
+    description:
+      "用 adb 控制已连接的安卓手机：启动应用 → 按文本定位并点击「签到」→ 读回页面上的提示 → 含「成功」才推好消息。手机要先开 USB 调试并在弹窗里授权；设备序列号留空表示「唯一连接的那台」，多台同时连时填进变量。",
+    node_count: 6,
+    needs: ["Android Platform-Tools", "USB 调试授权"],
+  },
 ];
 
 /** 用模板造一条流程（演示用，只有几个节点） */
@@ -4061,6 +4163,53 @@ function flowFromTemplate(t: TemplateMeta): Flow {
     { node: { type: "notify", title: "完成", body: "这是浏览器预览生成的示例流程" } as DraftStep["node"], label: "通知", at_ms: 1 },
   ];
   return flowFromDraft(draft, t.name);
+}
+
+// ---------------------------------------------------------------- 用户模板
+
+/** 用户模板的 id 前缀，与 `src-tauri/src/commands/templates.rs` 的 USER_PREFIX 一致 */
+const USER_TPL_PREFIX = "user:";
+const LS_USER_TPL = "macrpa.mock.user_templates.v1";
+
+interface MockUserTemplate {
+  /** 文件名（不含 .json），同名时带序号 */
+  stem: string;
+  flow: Flow;
+}
+
+function loadUserTemplates(): MockUserTemplate[] {
+  try {
+    const raw = localStorage.getItem(LS_USER_TPL);
+    const parsed = raw ? (JSON.parse(raw) as MockUserTemplate[]) : [];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function storeUserTemplates(list: MockUserTemplate[]) {
+  try {
+    localStorage.setItem(LS_USER_TPL, JSON.stringify(list));
+  } catch {
+    /* 忽略配额错误 */
+  }
+}
+
+function userTemplateMeta(tpl: MockUserTemplate): TemplateMeta {
+  return {
+    id: `${USER_TPL_PREFIX}${tpl.stem}`,
+    name: tpl.flow.name,
+    category: "我的模板",
+    description: tpl.flow.description,
+    node_count: tpl.flow.nodes.length,
+    needs: [],
+  };
+}
+
+/** 与 Rust 的 file_stem 一致：文件名里不能用的字符换成短横线 */
+function templateStem(name: string): string {
+  const cleaned = name.replace(/[/\\:*?"<>|]/g, "-").trim().replace(/^\.+|\.+$/g, "");
+  return cleaned || "未命名模板";
 }
 
 // ---------------------------------------------------------------- 定时任务辅助

@@ -380,7 +380,7 @@ export default function FlowFiles({ selectedId, onOpen, version, onChanged }: Pr
             setRenaming({ rel: cur.rel, kind: "flow", id: cur.id, orig: cur.name, value: cur.name }),
         },
         { label: t("拷贝"), icon: "copy", run: () => setClip({ id: cur.id, name: cur.name }) },
-        { label: t("导出 JSON"), icon: "download", run: () => void exportFlow(cur.id) },
+        { label: t("导出 JSON…"), icon: "download", run: () => void exportFlow(cur.id, cur.name) },
         { label: t("在访达中显示"), icon: "folder", run: () => void reveal(cur.rel) },
         {
           label: t("删除"),
@@ -441,9 +441,19 @@ export default function FlowFiles({ selectedId, onOpen, version, onChanged }: Pr
     ];
   };
 
-  const exportFlow = async (id: string) => {
+  /**
+   * 导出流程 JSON：先弹系统保存面板让用户挑位置，取消就什么都不做。
+   * 默认文件名用流程名（非法字符换成 `-`），后缀固定 `.macrpa.json`。
+   */
+  const exportFlow = async (id: string, name: string) => {
     try {
-      const path = await api.exportFlow(id);
+      const target = await api.pickSavePath(
+        t("导出流程 JSON"),
+        `${name.replace(/[/\\:*?"<>|]/g, "-")}.macrpa.json`
+      );
+      // 系统面板里点了取消：不是失败，不弹任何提示
+      if (!target) return;
+      const path = await api.exportFlow(id, target);
       // 导出成功走中性提示：写成红色错误条会让人以为失败了
       setMsg(t("已导出到 {path}", { path }));
       setErr(null);

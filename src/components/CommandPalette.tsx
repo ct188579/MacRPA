@@ -99,13 +99,16 @@ export default function CommandPalette({ commands, onClose }: Props) {
         </Command>
         <div className="cmd-foot">
           <span>
-            <span className="kbd">↑</span> <span className="kbd">↓</span> 选择
+            <span className="kbd">↑</span> <span className="kbd">↓</span>
+            {t("选择")}
           </span>
           <span>
-            <span className="kbd">↵</span> 执行
+            <span className="kbd">↵</span>
+            {t("执行")}
           </span>
           <span>
-            <span className="kbd">esc</span> 关闭
+            <span className="kbd">esc</span>
+            {t("关闭")}
           </span>
         </div>
       </DialogContent>

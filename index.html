@@ -4,8 +4,129 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>MacRPA</title>
+    <!--
+      启动动画：整窗播放 public/splash.mp4（猫咪 3D 动画）。
+      写在这里而不是 React 组件里，因为它必须在 JS 包下载、解析、React 挂载
+      之前就出现，否则用户先看到的是 Tauri 窗口的一片白。
+      poster 是第一帧，视频解码出来之前就靠它撑住画面，所以从"窗口出现"到
+      "进入主界面"中间没有空白帧。
+      收尾在 src/main.tsx：视频播完 + 首屏画完，两个条件都满足才淡出。
+    -->
+    <style>
+      #boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        background: #fbfbfd;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transition: opacity 320ms ease;
+      }
+      #boot-splash.boot-done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* 视频铺满窗口：4:3 的启动画面裁掉左右两侧的空白，猫咪始终居中 */
+      .boot-video {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+      /* 兜底卡片：视频加载失败（缺文件 / 解码不支持）时顶上，不能留白屏 */
+      .boot-fallback {
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+      #boot-splash.boot-static .boot-video {
+        display: none;
+      }
+      #boot-splash.boot-static .boot-fallback {
+        display: flex;
+      }
+      .boot-logo {
+        width: 60px;
+        height: 60px;
+        border-radius: 15px;
+        background: #fff;
+        box-shadow: 0 12px 28px -12px rgba(17, 24, 133, 0.55),
+          0 0 0 1px rgba(17, 24, 133, 0.08);
+      }
+      .boot-logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 15px;
+      }
+      .boot-name {
+        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", sans-serif;
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: 0.05em;
+        color: #0f1222;
+      }
+      .boot-bar {
+        position: relative;
+        width: 104px;
+        height: 3px;
+        border-radius: 999px;
+        background: rgba(17, 24, 133, 0.12);
+        overflow: hidden;
+      }
+      .boot-bar::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 42%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, rgba(17, 24, 133, 0), #111885, rgba(17, 24, 133, 0));
+        animation: boot-sweep 1.15s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+      }
+      @keyframes boot-sweep {
+        from {
+          transform: translateX(-120%);
+        }
+        to {
+          transform: translateX(340%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot-splash {
+          transition: none;
+        }
+        .boot-bar::after {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="boot-splash">
+      <!--
+        src 故意不写在标签上：WKWebView（打包版）对"带 src 的 autoplay 视频"
+        的静音判定有历史 bug，经常直接拦掉并盖上「点击播放」按钮。
+        先让 main.tsx 把 muted 写进对象，再设 src + play，才能稳定自动播放。
+        poster 已经能撑住画面，所以这段延迟是看不出来的。
+      -->
+      <video
+        class="boot-video"
+        poster="/splash-poster.jpg"
+        muted
+        playsinline
+        preload="auto"
+      ></video>
+      <div class="boot-fallback">
+        <span class="boot-logo"><img src="/brand-icon.png" alt="" /></span>
+        <span class="boot-name">MacRPA</span>
+        <span class="boot-bar"></span>
+      </div>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

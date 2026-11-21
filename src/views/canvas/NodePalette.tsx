@@ -24,6 +24,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 interface Props {
   /** data 是预填字段（「已安装插件」用它把 server / tool / args 一次写好） */
   onAdd: (type: string, data?: Record<string, unknown>) => void;
+  /** 当前打开的流程名：顶部「当前流程卡」显示它（null = 没有打开任何流程） */
+  currentFlowName?: string | null;
   /**
    * 拖到画布松手。坐标是**屏幕坐标**，由画布换算成 flow 坐标——
    * 面板拿不到 React Flow 的 viewport，也不该拿。
@@ -44,18 +46,15 @@ interface Props {
 }
 
 type Tab = "all" | "popular";
-/** 面板顶部的页签：节点 / 文件目录 */
-type Mode = "nodes" | "files";
 
-/** 记住上次停在哪一页：搭流程时反复找节点，整理流程时反复翻文件 */
-const LS_MODE = "macrpa.palette.mode.v2";
+/** 当前流程卡是否展开（展开后显示完整文件树） */
+const LS_FILES_OPEN = "macrpa.palette.files-open";
 
-/** 默认停在「文件」：打开应用第一件事通常是挑一条流程，而不是找节点 */
-function initialMode(): Mode {
+function initialFilesOpen(): boolean {
   try {
-    return localStorage.getItem(LS_MODE) === "nodes" ? "nodes" : "files";
+    return localStorage.getItem(LS_FILES_OPEN) === "1";
   } catch {
-    return "files";
+    return false;
   }
 }
 
@@ -233,9 +232,10 @@ export default function NodePalette({
   onOpenFlow,
   flowsVersion,
   onFlowsChanged,
+  currentFlowName,
 }: Props) {
   const { t } = useI18n();
-  const [mode, setMode] = useState<Mode>(initialMode);
+  const [filesOpen, setFilesOpen] = useState(initialFilesOpen);
   const [q, setQ] = useState("");
   const [tab, setTab] = useState<Tab>("all");
   // 分类默认全部折叠：118 个节点一次性铺开时，用户得从头扫到尾才找得到，
@@ -413,38 +413,71 @@ export default function NodePalette({
     };
   };
 
-  const switchMode = (m: Mode) => {
-    setMode(m);
-    try {
-      localStorage.setItem(LS_MODE, m);
-    } catch {
-      /* 隐私模式写不了，无所谓 */
-    }
+  const toggleFilesOpen = () => {
+    setFilesOpen((v) => {
+      try {
+        localStorage.setItem(LS_FILES_OPEN, v ? "0" : "1");
+      } catch {
+        /* 隐私模式写不了，无所谓 */
+      }
+      return !v;
+    });
   };
 
   return (
     <div className="palette">
-      {/* 顶部页签：文件 / 节点。
-          文件在前——整理流程是"进来先干的事"，搭节点是打开某条流程之后的事 */}
-      <Tabs
-        value={mode}
-        onValueChange={(v) => switchMode(v as Mode)}
-        className="gap-0 px-[9px] pt-[9px]"
-      >
-        <TabsList className="w-full">
-          <TabsTrigger value="files" className="gap-1 text-[12px]">
-            <Icon name="folder" size={11} strokeWidth={2} />
-            {t("文件")}
-          </TabsTrigger>
-          <TabsTrigger value="nodes" className="gap-1 text-[12px]">
-            <Icon name="grid" size={11} strokeWidth={2} />
-            {t("节点")}
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
+      {/* 当前流程卡：流程上下文常驻，不再随页签消失。
+          收起时只占一行（流程名），展开后是完整文件树——
+          原「文件」页签的全部能力都在里面。 */}
+      <div className="palette-flowcard">
+        <button
+          type="button"
+          className="palette-flowcard-head"
+          onClick={toggleFilesOpen}
+          aria-expanded={filesOpen}
+          title={filesOpen ? t("收起文件目录") : t("展开文件目录")}
+        >
+          <span
+            className="palette-flowcard-caret"
+            style={{
+              transform: filesOpen ? "none" : "rotate(-90deg)",
+              transition: "transform .2s cubic-bezier(.32,.72,0,1)",
+            }}
+            aria-hidden
+          >
+            <Icon name="chevron" size={11} strokeWidth={2.2} />
+          </span>
+          <span className="palette-flowcard-ico" aria-hidden>
+            <Icon name="folder" size={12} strokeWidth={1.8} />
+          </span>
+          <span className="palette-flowcard-name">
+            {currentFlowName ?? t("未选择流程")}
+          </span>
+        </button>
+        <AnimatePresence initial={false}>
+          {filesOpen && (
+            <motion.div
+              key="files"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.2, ease: [0.32, 0.72, 0, 1] }}
+              style={{ overflow: "hidden" }}
+            >
+              {/* 固定高度让文件树内部滚动，展开/收起动画可计算 */}
+              <div className="palette-flowcard-files">
+                <FlowFiles
+                  selectedId={selectedFlowId ?? null}
+                  onOpen={(id) => onOpenFlow?.(id)}
+                  version={flowsVersion}
+                  onChanged={onFlowsChanged}
+                />
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </div>
 
-      {mode === "nodes" ? (
-        <>
           <div className="palette-head">
         <div className="palette-search">
           <span className="palette-search-icon">
@@ -638,15 +671,6 @@ export default function NodePalette({
         <br />
         {t("拖动调整位置 · Delete 删除")}
       </div>
-        </>
-      ) : (
-        <FlowFiles
-          selectedId={selectedFlowId ?? null}
-          onOpen={(id) => onOpenFlow?.(id)}
-          version={flowsVersion}
-          onChanged={onFlowsChanged}
-        />
-      )}
 
       {/* 幽灵卡片挂在 body 上：面板自己有 overflow:hidden，
           留在里面会在拖出面板的瞬间被裁掉 */}

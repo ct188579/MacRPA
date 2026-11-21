@@ -1,0 +1,63 @@
+{
+  "id": "tpl-ai-table",
+  "name": "AI 批量处理表格（逐行分类 / 摘要）",
+  "version": 1,
+  "description": "读 Excel，把每一行交给 AI 处理一次，结果写进新列，再落成新文件。示例做的是「把评论分成好评 / 差评 / 中性」；把 prompt 换成翻译、摘要、打标签都行，列名改一下即可。行多时用「限制行数」先试十条，确认效果再全量跑。",
+  "variables": [
+    {
+      "name": "src",
+      "value": { "type": "str", "value": "~/Downloads/用户反馈.xlsx" },
+      "description": "源表格路径"
+    },
+    {
+      "name": "out",
+      "value": { "type": "str", "value": "~/Downloads/用户反馈-已分类.xlsx" },
+      "description": "结果表格路径"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "read",
+      "label": "读反馈表格",
+      "type": "mcp_call",
+      "server": "office-excel",
+      "tool": "excel_read",
+      "args": "{\"path\":\"$src\"}",
+      "into": "sheet"
+    },
+    {
+      "id": "judge",
+      "label": "逐行判断情感",
+      "type": "ai_batch",
+      "source": "$sheet.rows",
+      "prompt": "读这一行的「评论」列，判断用户态度，只回答一个词：好评 / 差评 / 中性。不要解释。",
+      "system": "你是一个严格的情感分类器，只输出指定标签之一。",
+      "column": "情感",
+      "skip_errors": true,
+      "into": "rows_ai"
+    },
+    {
+      "id": "write",
+      "label": "写成新表格",
+      "type": "mcp_call",
+      "server": "office-excel",
+      "tool": "excel_write",
+      "args": "{\"path\":\"$out\",\"rows\":\"$rows_ai\",\"bold_header\":true}",
+      "into": "saved"
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "AI 批量处理完成",
+      "body": "已把结果写到 $out"
+    }
+  ],
+  "edges": [
+    { "from": "read", "to": "judge" },
+    { "from": "judge", "to": "write" },
+    { "from": "write", "to": "tell" }
+  ],
+  "entry": "read",
+  "triggers": [{ "type": "manual" }]
+}

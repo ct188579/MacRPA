@@ -1,0 +1,82 @@
+{
+  "id": "tpl-web-login",
+  "name": "网页登录并提交表单",
+  "version": 1,
+  "description": "以调试模式打开 Chrome → 进登录页 → 等输入框出现 → 填账号密码 → 点提交 → 断言已跳到目标站点。账号密码放流程变量里，敏感场景建议改成从「全局变量」读，别把密码写进会分享的 JSON。",
+  "variables": [
+    {
+      "name": "url",
+      "value": { "type": "str", "value": "https://github.com/login" },
+      "description": "登录页地址"
+    },
+    { "name": "user", "value": { "type": "str", "value": "" }, "description": "账号 / 邮箱" },
+    { "name": "pass", "value": { "type": "str", "value": "" }, "description": "密码" }
+  ],
+  "nodes": [
+    { "id": "open", "label": "打开浏览器", "type": "browser_open", "headless": false, "port": 9222 },
+    {
+      "id": "go",
+      "label": "进入登录页",
+      "type": "browser_navigate",
+      "url": "$url",
+      "timeout_ms": 20000
+    },
+    {
+      "id": "ready",
+      "label": "等账号输入框",
+      "type": "browser_wait",
+      "selector": "#login_field",
+      "state": "visible",
+      "timeout_ms": 15000
+    },
+    {
+      "id": "fillUser",
+      "label": "填账号",
+      "type": "browser_type",
+      "selector": "#login_field",
+      "text": "$user"
+    },
+    {
+      "id": "fillPass",
+      "label": "填密码",
+      "type": "browser_type",
+      "selector": "#password",
+      "text": "$pass"
+    },
+    {
+      "id": "submit",
+      "label": "点登录",
+      "type": "browser_click",
+      "selector": "input[type=submit]"
+    },
+    {
+      "id": "check",
+      "label": "断言已登录",
+      "type": "browser_assert",
+      "kind": "url",
+      "selector": "",
+      "attr": "",
+      "expect": "github.com",
+      "contains": true,
+      "js": ""
+    },
+    {
+      "id": "tell",
+      "label": "通知完成",
+      "type": "notify",
+      "title": "登录完成",
+      "body": "已用 $user 登录 $url"
+    }
+  ],
+  "edges": [
+    { "from": "open", "to": "go" },
+    { "from": "go", "to": "ready" },
+    { "from": "ready", "to": "fillUser" },
+    { "from": "fillUser", "to": "fillPass" },
+    { "from": "fillPass", "to": "submit" },
+    { "from": "submit", "to": "check" },
+    { "from": "check", "to": "tell" }
+  ],
+  "entry": "open",
+  "triggers": [{ "type": "manual" }]
+}

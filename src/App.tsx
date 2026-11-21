@@ -164,8 +164,14 @@ export default function App() {
   const [assist, setAssist] = useState(false);
   /** 启动公告：点「不再提示」后写本机，之后不再自动弹 */
   const [notice, setNotice] = useState(shouldShowAnnouncement);
-  /** 当前打开的面板；null = 只看画布 */
-  const [panel, setPanel] = useState<PanelKey | null>(null);
+  /**
+   * 当前打开的面板；null = 只看画布。
+   * 启动落在「概览」：新用户第一眼需要知道这软件能干什么，画布留给他们
+   * 主动进入。深链（#flows/xxx）是明确要来画布的，照旧直达。
+   */
+  const [panel, setPanel] = useState<PanelKey | null>(() =>
+    readFlowId() ? null : "dashboard",
+  );
 
   // ---------------------------------------------------------------- 悬浮球拖拽
   //
@@ -399,7 +405,7 @@ export default function App() {
     const onDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
       const el = e.target as HTMLElement | null;
-      if (!el || !el.closest(".topbar") || el.closest(INTERACTIVE)) return;
+      if (!el || !el.closest(".topbar, .sidebar-head") || el.closest(INTERACTIVE)) return;
       // 不拦的话拖动时会把标题文字选出一片蓝
       e.preventDefault();
       win.startDragging().catch(() => {});
@@ -463,9 +469,20 @@ export default function App() {
     });
   }, [desktop, lang]);
 
+  /**
+   * 悬浮球只属于画布。
+   *
+   * 从画布切到任何面板时把抽屉一起关掉：抽屉贴在右侧，面板页里留着它
+   * 会盖住正文，而且面板页本身已经有 RPABot。
+   */
+  useEffect(() => {
+    if (panel !== null) setAssist(false);
+  }, [panel]);
+
   const commands = useMemo<Command[]>(() => {
     const panels: { key: PanelKey; label: string; hint: string; icon: IconName }[] = [
       { key: "dashboard", label: t("概览"), hint: t("权限、最近运行、环境"), icon: "grid" },
+      { key: "rpabot", label: t("RPABot"), hint: t("和 AI 对话搭建 / 排查流程"), icon: "robot" },
       { key: "recorder", label: t("录制器"), hint: t("录一遍操作生成流程"), icon: "record" },
       { key: "schedules", label: t("定时任务"), hint: t("定时触发与全局热键"), icon: "clock" },
       { key: "market", label: t("插件市场"), hint: t("安装 MCP 服务扩展能力"), icon: "plug" },
@@ -485,7 +502,11 @@ export default function App() {
         label: t("打开 AI小助手"),
         hint: t("对话式搭建 / 排查工作流"),
         icon: "sparkle",
-        run: () => setAssist(true),
+        // 悬浮球只挂在画布上：从任何面板进来都先切回画布，否则命令看起来"没反应"
+        run: () => {
+          setPanel(null);
+          setAssist(true);
+        },
       },
       {
         id: "new-flow",
@@ -551,6 +572,8 @@ export default function App() {
         </Button>
       )}
 
+      {/* 悬浮球只在画布页出现：面板页（尤其是 RPABot）里它是多余的 */}
+      {panel === null && (
       <motion.button
         ref={pillRef}
         className={`assistant-pill${pillDragging ? " is-dragging" : ""}`}
@@ -595,6 +618,7 @@ export default function App() {
         </span>
         {t("AI小助手")}
       </motion.button>
+      )}
 
       {/* 应用内确认框的宿主。挂在最外层：数据层回调（组件树外）也能调 askConfirm */}
       <ConfirmHost />
@@ -606,7 +630,7 @@ export default function App() {
       </AnimatePresence>
 
       <AnimatePresence>
-        {assist && (
+        {assist && panel === null && (
           <AssistantPanel
             onClose={() => setAssist(false)}
             anchor={pillAnchor}
