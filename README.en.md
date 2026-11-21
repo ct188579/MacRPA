@@ -30,8 +30,9 @@ and let AI build or fix flows for you. Runs locally, no server, no telemetry.
 
 MacRPA is an **RPA (robotic process automation) workbench** for macOS. It reads
 other apps' accessibility (AX) element trees, lets you wire "click, type, read
-tables, browser, AI" into a flow on a canvas, and hands execution to schedules,
-global hotkeys, webhooks or inbound email. Built with **Tauri 2 + Rust** — the
+tables, browser, AI" into a flow on a canvas, and can drive Android phones over
+USB or wireless ADB as well — then hands execution to schedules, global hotkeys,
+webhooks or inbound email. Built with **Tauri 2 + Rust** — the
 installer is about 20 MB, no Electron, no telemetry, and your data never leaves
 your machine.
 
@@ -40,7 +41,7 @@ your machine.
 | Current version | v0.1.0 |
 | Platform | macOS 13.0+ (Apple Silicon) |
 | Bundle ID | `com.macrpa.app` |
-| Available nodes | **115** (9 categories, plus 1 placeholder stub) |
+| Available nodes | **116** (9 categories, plus 1 placeholder stub) |
 | Triggers | **7 trigger types** + `macrpa://` deep links |
 | MCP plugins | **22** one-click presets |
 | Installer size | ≈ 20 MB DMG (no Electron) |
@@ -64,6 +65,9 @@ your machine.
   over) and reused from the library
 - **Recording**: record real mouse/keyboard actions and generate a flow
   automatically; checks Secure Input state before recording
+- **Android over ADB**: drive a USB or wirelessly connected phone / tablet —
+  launch apps, tap a control or coordinate, type, swipe, press keys, read UI
+  text, take screenshots; no on-device agent required
 - **A real debugger**: breakpoints with conditional expressions and hit counts,
   editable variables while paused, step / continue / run-from-any-node; plus a
   **rehearsal mode** (parse-only, no side effects) for safe dry runs
@@ -78,21 +82,21 @@ your machine.
 - **Extensible**: 22 MCP plugin presets become canvas nodes in one click; define
   custom nodes with a single JSON file
 
-### Nodes: 115 available (9 categories)
+### Nodes: 116 available (9 categories)
 
 | Category | Count | Examples |
 | --- | --- | --- |
 | UI automation | 11 | click, type text, read text, drag, find-image click, scroll, assert |
 | Data | 12 | set variable, compute, regex extract, JSON parse, table filter / sort / dedupe / group / join, database |
 | Control flow | 8 | condition, loop, parallel, wait-until, break / continue, agent routing |
-| System | 30 | open app, HTTP, WebSocket, SSH, shell, AppleScript, file ops, window management, screenshot, Spotlight, clipboard, power control, zip / unzip, folder diff |
+| System | 31 | open app, HTTP, WebSocket, SSH, shell, AppleScript, file ops, window management, screenshot, Spotlight, clipboard, power control, zip / unzip, folder diff, Android phone |
 | Utilities | 13 | M3U8 download, QR code, random password, mock data, sensitive-word check, site check, site scraper |
 | AI | 15 | AI chat, AI image, AI video, OCR, vision click, batch table processing, agent (5 nodes), sub-agent, vector store, Baidu Translate |
 | Browser | 19 | open page, click, type, run JS, read page, extract tables, request interception, network capture, visual regression, cookies |
 | Human-in-the-loop | 6 | system notification, Bark push, webhook push (WeCom / Feishu / Slack), human takeover, email send / receive |
 | Extensions | 3 | sub-flow, MCP plugin call |
 
-> 116 entries in total: **115 usable** + 1 placeholder stub. Destructive nodes
+> 117 entries in total: **116 usable** + 1 placeholder stub. Destructive nodes
 > (move to trash, empty trash, shut down, restart, log out, send email, …)
 > should be verified in rehearsal mode first.
 
@@ -109,11 +113,32 @@ your machine.
 | Login item | Launches on login |
 | Deep link | `macrpa://` or `#flows/<id>` opens a flow directly |
 
+### Android automation (ADB)
+
+A single "Android phone" node covers 7 actions: **launch app** (package),
+**tap** (screen coordinate / text / resource ID / content description), **type**,
+**swipe**, **press key** (BACK / HOME / ENTER, …), **read UI text** (into a
+variable) and **screenshot** (to a chosen path).
+
+- **Setup**: install Android SDK Platform-Tools and put `adb` on your PATH, enable
+  Developer options → USB debugging on the phone, connect and approve the
+  authorization prompt. `adb devices` must show `device` (`unauthorized` means
+  this computer hasn't been approved yet)
+- **Pick a device**: the inspector lists devices from `adb devices`; with several
+  phones attached, give each node its own serial. USB and `adb connect` wireless
+  debugging both work
+- **Locators**: control-based taps/reads use UIAutomator and retry every 400 ms
+  until the "wait for control" timeout; games and custom-drawn UIs may expose no
+  control tree, so fall back to coordinates
+- **Limits**: `adb shell input text` handles Chinese, emoji and some special
+  characters poorly; reading text requires accessible nodes
+
 ### AI
 
 - **Five model tiers**: chat / image / video / embedding / captcha OCR, each with
   its own endpoint, model and API key (OpenAI-compatible), with field-level fallback
-- **AI assistant**: build or modify flows in natural language, aware of the
+- **RPABot**: a standalone chat page (session history, model switching, **voice
+  input**) that builds or modifies flows in natural language, aware of the
   current canvas; results are saved straight into the workspace folder
 - **Agent nodes**: observe → decide → act → deliver loops, sub-agent handoff
   and memory
@@ -140,11 +165,11 @@ your machine.
   <tr>
     <td width="50%" align="center">
       <img src="images/home_en.png" alt="Visual canvas" />
-      <br /><sub><b>Visual canvas</b> — drag 115 node types onto the canvas and wire them into flows</sub>
+      <br /><sub><b>Visual canvas</b> — drag 116 node types onto the canvas and wire them into flows</sub>
     </td>
     <td width="50%" align="center">
-      <img src="images/ai_en.png" alt="AI assistant" />
-      <br /><sub><b>AI assistant</b> — describe a flow in one sentence; it builds it, and repairs it when it breaks</sub>
+      <img src="images/ai_en.png" alt="RPABot" />
+      <br /><sub><b>RPABot</b> — describe a flow in one sentence; it builds it, takes voice input, and repairs it when it breaks</sub>
     </td>
   </tr>
   <tr>
@@ -208,6 +233,7 @@ you through troubleshooting and offers a "Restart App" button.
 | uv | ⚠️ optional | Only for Python-based MCP plugins |
 | Google Chrome / Edge | ⚠️ optional | Browser nodes in CDP mode (Safari uses the system WebDriver) |
 | ffmpeg | ⚠️ optional | Only for M3U8 segment merging / transcoding |
+| adb (Android Platform-Tools) | ⚠️ optional | Only for the Android phone node; the phone must enable USB debugging and authorize this computer |
 
 Everything else (curl, openssl, osascript, sqlite3, mdfind, …) ships with macOS.
 
@@ -258,7 +284,7 @@ MacRPA
 │   └── lib/                API layer, node catalog (single source of truth), i18n
 ├── src-tauri/              Tauri 2 shell + 113 #[tauri::command] handlers
 └── crates/
-    ├── macrpa-core/        Flow model, execution engine, expressions, AI, browser, MCP, templates, scheduling
+    ├── macrpa-core/        Flow model, execution engine, expressions, AI, browser, Android ADB, MCP, templates, scheduling
     ├── macrpa-platform/    AX, screenshots, CGEvent, permission checks, AppKit bridges, Keychain FFI
     ├── macrpa-ax/          Element-tree snapshots & stable selectors (scored locators)
     └── macrpa-office/      Excel / Word / PDF processing
@@ -352,7 +378,10 @@ is not re-triggered.
    rehearsal mode (otherwise timing flows cannot be validated)
 4. **Agent nodes are expensive**: agent loops call the model repeatedly — watch
    your quota and loop limits
-5. **Intel Macs**: no prebuilt package yet
+5. **Android Chinese input**: `adb shell input text` handles Chinese and emoji
+   poorly; for CJK text, use the phone's own IME with coordinate taps, or copy
+   the text first and paste it on the phone
+6. **Intel Macs**: no prebuilt package yet
 
 ---
 
@@ -430,7 +459,7 @@ import / export and snapshot restore support.
 | Document | Contents |
 | --- | --- |
 | [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
-| [功能总览.md](功能总览.md) | Feature map + the full 115-node catalog + test route (most complete; in Chinese) |
+| [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
 | [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
 | [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
 
