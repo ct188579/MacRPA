@@ -48,12 +48,19 @@ export type IconName =
   | "bell"
   | "mic"
   | "robot"
+  | "smartphone"
+  | "arrow-left"
+  | "home"
   | "github";
 
 const PATHS: Record<IconName, string> = {
   // 机器人：天线 + 圆角方头 + 两只竖条眼睛 + 一条嘴 + 两侧耳线（RPABot 的专属符号）
   robot:
     "M12 3.2V6M9 6h6a3.5 3.5 0 0 1 3.5 3.5v5A3.5 3.5 0 0 1 15 18H9a3.5 3.5 0 0 1-3.5-3.5v-5A3.5 3.5 0 0 1 9 6zM9.6 10.6v2M14.4 10.6v2M9.8 15h4.4M4.2 11v3M19.8 11v3",
+  // 手机：屏幕镜像面板用
+  smartphone: "M8 3h8a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM11 18h2",
+  "arrow-left": "M19 12H5M11 6l-6 6 6 6",
+  home: "M4 11l8-7 8 7v9a1 1 0 0 1-1 1h-5v-6H10v6H5a1 1 0 0 1-1-1z",
   // 麦克风：语音输入。话筒 + 底座弧线 + 支架，和系统录音图标同形
   mic: "M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3zM19 12a7 7 0 0 1-14 0M12 19v3",
   // 铃铛：通知。一个钟形 + 底下一声"响"（短横线）

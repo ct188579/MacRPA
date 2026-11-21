@@ -497,6 +497,23 @@ export const api = {
   speechStart: () => call<void>("speech_start"),
   speechStop: () => call<void>("speech_stop"),
 
+  // ---- Android 屏幕镜像（scrcpy-server）----
+  androidMirrorStart: (serial: string, maxSize?: number) =>
+    call<void>("android_mirror_start", { serial, maxSize }),
+  androidMirrorStop: () => call<void>("android_mirror_stop"),
+  androidMirrorTap: (serial: string, x: number, y: number) =>
+    call<void>("android_mirror_tap", { serial, x, y }),
+  androidMirrorKey: (serial: string, keycode: string) =>
+    call<void>("android_mirror_key", { serial, keycode }),
+  androidMirrorSwipe: (
+    serial: string,
+    x1: number,
+    y1: number,
+    x2: number,
+    y2: number,
+    durationMs = 220
+  ) => call<void>("android_mirror_swipe", { serial, x1, y1, x2, y2, durationMs }),
+
   // ---- 流程工作目录（左侧「文件」页签）----
   /**
    * 当前工作目录的目录树。

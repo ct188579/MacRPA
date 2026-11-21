@@ -1184,6 +1184,22 @@ const EN_UI: Record<string, string> = {
   "id：{id}": "id: {id}",
   "展开文件目录": "Expand file tree",
   "收起文件目录": "Collapse file tree",
+  "屏幕镜像": "Screen mirroring",
+  "打开屏幕镜像": "Open screen mirroring",
+  "实时查看手机画面：点按 = 点击，拖动 = 滑动。手机需保持解锁。":
+    "Live view of the phone: tap = tap, drag = swipe. Keep the phone unlocked.",
+  "实时查看手机画面，可直接点按 / 滑动；需在 App 内使用。":
+    "Live phone screen with tap / swipe; available in the desktop app.",
+  "手机屏幕": "Phone screen",
+  "正在连接手机…": "Connecting to phone\u2026",
+  "等待画面…": "Waiting for video\u2026",
+  "没有检测到 Android 设备": "No Android device detected",
+  "浏览器预览不支持屏幕镜像，请在 MacRPA App 内使用":
+    "Screen mirroring is not available in the browser preview; use the MacRPA app.",
+  "返回": "Back",
+  "主屏": "Home",
+  "最近任务": "Recents",
+  "先在上面选择要镜像的设备序列号": "Pick the device serial above first",
 };
 
 /**

@@ -21,6 +21,7 @@ import type {
   WebhookView,
 } from "../../lib/types";
 import Icon from "../../components/Icon";
+import AndroidMirror from "../../components/AndroidMirror";
 import { MCP_PRESETS } from "../../lib/mcpPresets";
 import VarInput from "../../components/VarComplete";
 import { getLang, t } from "../../lib/i18n";
@@ -234,6 +235,7 @@ export default function NodeInspector({
     return !tgt?.selector?.candidates?.length;
   })();
   const [copiedId, setCopiedId] = useState(false);
+  const [mirrorOpen, setMirrorOpen] = useState(false);
   const copyId = () => {
     navigator.clipboard
       ?.writeText(node.id)
@@ -353,6 +355,34 @@ export default function NodeInspector({
             <McpArgsField node={node} flowVars={varNames} onChange={onChange} />
           )}
           {node.type === "notify" && <NotifyPermissionCard />}
+          {node.type === "android_device" && (
+            <div className="field">
+              <span className="field-label">{t("屏幕镜像")}</span>
+              <Button
+                size="sm"
+                variant="secondary"
+                className="w-fit"
+                disabled={!String(node.device ?? "").trim()}
+                title={
+                  String(node.device ?? "").trim()
+                    ? undefined
+                    : t("先在上面选择要镜像的设备序列号")
+                }
+                onClick={() => setMirrorOpen(true)}
+              >
+                <Icon name="smartphone" size={12} />
+                {t("打开屏幕镜像")}
+              </Button>
+              <span className="field-hint">
+                {t("实时查看手机画面，可直接点按 / 滑动；需在 App 内使用。")}
+              </span>
+              <AndroidMirror
+                open={mirrorOpen}
+                serial={String(node.device ?? "")}
+                onOpenChange={setMirrorOpen}
+              />
+            </div>
+          )}
         </div>
 
         {/* 执行策略 / 调试 / 高级：收进折叠区，标题右侧一行摘要说清当前值。

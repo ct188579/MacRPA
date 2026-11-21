@@ -33,6 +33,7 @@ mod recorder;
 mod settings;
 mod snapshots;
 mod speech;
+mod android_mirror;
 mod email_trigger;
 mod state;
 mod trigger;
@@ -196,6 +197,12 @@ pub fn run() {
             // 语音输入（系统 Speech.framework）
             speech::speech_start,
             speech::speech_stop,
+            // Android 屏幕镜像（scrcpy-server + 本地 H.264 解码）
+            android_mirror::android_mirror_start,
+            android_mirror::android_mirror_stop,
+            android_mirror::android_mirror_tap,
+            android_mirror::android_mirror_key,
+            android_mirror::android_mirror_swipe,
             // 拾取器
             commands::inspector::snapshot_app,
             commands::inspector::snapshot_at,

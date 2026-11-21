@@ -14,6 +14,11 @@ const UI_XML: &str = "/sdcard/macrpa-window.xml";
 
 /// 打包后的 App 从 Finder 启动时 PATH 很短（通常只有 /usr/bin:/bin:/usr/sbin:/sbin），
 /// 用户即使装了 Platform-Tools 也会「找不到 adb」。这里按常见安装位置补一遍。
+/// 屏幕镜像模块要自己拼 `adb push` / `adb forward`，需要同一个 adb 路径。
+pub fn adb_path() -> PathBuf {
+    adb_bin()
+}
+
 fn adb_bin() -> PathBuf {
     if let Ok(p) = std::env::var("ADB") {
         if !p.trim().is_empty() {
