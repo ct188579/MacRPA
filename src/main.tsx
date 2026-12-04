@@ -91,7 +91,8 @@ else if (splash) {
     video.defaultMuted = true;
     video.playsInline = true;
     if (!video.getAttribute("src")) {
-      video.setAttribute("src", "/splash.mp4");
+      // BASE_URL 让同一份代码既能在 Tauri 根路径跑，也能部署到 /demo/ 子路径
+      video.setAttribute("src", `${import.meta.env.BASE_URL}splash.mp4`);
       video.load();
     }
     void video.play().catch(() => {

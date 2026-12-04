@@ -7,6 +7,11 @@
 node_modules/
 dist/
 
+# 环境变量（保留示例文件）
+.env
+.env.*
+!.env.example
+
 # Tauri 构建产物
 src-tauri/target/
 src-tauri/gen/schemas/
@@ -37,6 +42,8 @@ target-app*/
 .workbuddy/
 .workbuddy-ai/
 .oil-ui/
+.trae/
+.trae-html-share-packages/
 
 # TS 增量构建缓存
 *.tsbuildinfo

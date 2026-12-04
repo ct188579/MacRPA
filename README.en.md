@@ -8,10 +8,10 @@
 
 **Give the repetitive stuff to a flow you drew once.**
 
-[![Version](https://img.shields.io/badge/version-0.1.0-emerald)]()
-[![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)]()
-[![Tests](https://img.shields.io/badge/tests-926%20passing-green)]()
-[![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](#license--pricing)
+[![Version](https://img.shields.io/badge/version-0.1.0-emerald)](https://github.com/ct188579/MacRPA/releases)
+[![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)](https://github.com/ct188579/MacRPA#readme)
+[![Tests](https://img.shields.io/badge/tests-932%20passing-green)](https://github.com/ct188579/MacRPA/actions)
+[![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](LICENSE)
 
 **Visual automation workbench for macOS** — drag nodes onto a canvas and wire them
 into flows; record real actions, trigger by schedule / hotkey / webhook / email,
@@ -43,10 +43,10 @@ your machine.
 | Bundle ID | `com.macrpa.app` |
 | Available nodes | **116** (9 categories, plus 1 placeholder stub) |
 | Triggers | **7 trigger types** + `macrpa://` deep links |
-| MCP plugins | **22** one-click presets |
+| MCP plugins | **20** one-click presets |
 | Installer size | ≈ 20 MB DMG (no Electron) |
-| Backend commands | 113 `#[tauri::command]` handlers |
-| Unit tests | **926** (all green via `cargo test --workspace`) |
+| Backend commands | 123 `#[tauri::command]` handlers |
+| Unit tests | **932** (all green via `cargo test --workspace`) |
 | Server / telemetry | None — fully local |
 | License | AGPL-3.0 + commercial dual license (see [License & Pricing](#license--pricing)) |
 
@@ -79,7 +79,7 @@ your machine.
   captcha OCR), a standalone RPABot chat page (session history, model switching,
   **voice input**) that builds and repairs flows, and Agent loops (observe →
   decide → act → deliver)
-- **Extensible**: 22 MCP plugin presets become canvas nodes in one click; define
+- **Extensible**: 20 MCP plugin presets become canvas nodes in one click; define
   custom nodes with a single JSON file
 
 ### Nodes: 116 available (9 categories)
@@ -90,11 +90,11 @@ your machine.
 | Data | 12 | set variable, compute, regex extract, JSON parse, table filter / sort / dedupe / group / join, database |
 | Control flow | 8 | condition, loop, parallel, wait-until, break / continue, agent routing |
 | System | 31 | open app, HTTP, WebSocket, SSH, shell, AppleScript, file ops, window management, screenshot, Spotlight, clipboard, power control, zip / unzip, folder diff, Android phone |
-| Utilities | 13 | M3U8 download, QR code, random password, mock data, sensitive-word check, site check, site scraper |
+| Utilities | 12 | M3U8 download, QR code, random password, mock data, sensitive-word check, site check, site scraper |
 | AI | 15 | AI chat, AI image, AI video, OCR, vision click, batch table processing, agent (5 nodes), sub-agent, vector store, Baidu Translate |
 | Browser | 19 | open page, click, type, run JS, read page, extract tables, request interception, network capture, visual regression, cookies |
 | Human-in-the-loop | 6 | system notification, Bark push, webhook push (WeCom / Feishu / Slack), human takeover, email send / receive |
-| Extensions | 3 | sub-flow, MCP plugin call |
+| Extensions | 2 | sub-flow, MCP plugin call |
 
 > 117 entries in total: **116 usable** + 1 placeholder stub. Destructive nodes
 > (move to trash, empty trash, shut down, restart, log out, send email, …)
@@ -149,9 +149,9 @@ variable) and **screenshot** (to a chosen path).
 
 ### MCP & extensions
 
-- **22 MCP plugin presets**: filesystem, memory, sqlite, office-excel / word /
-  pdf, time, markitdown, sequential-thinking, context7, git, fetch, firecrawl,
-  github, tavily, amap, lark, notion, playwright, chrome-devtools, puppeteer, …
+- **20 MCP plugin presets**: filesystem, memory, sqlite, office-excel / word /
+  pdf, time, markitdown, sequential-thinking, context7, everything, git, fetch,
+  firecrawl, tavily, amap, lark, notion, playwright, chrome-devtools
 - Install from the plugin marketplace → test the connection → get an `mcp_call`
   canvas node with editable parameters
 - **Custom nodes**: define a new node in a single JSON file; import / export
@@ -185,7 +185,7 @@ variable) and **screenshot** (to a chosen path).
   <tr>
     <td width="50%" align="center">
       <img src="images/marketplace_en.png" alt="Plugin marketplace" />
-      <br /><sub><b>Plugin marketplace</b> — 22 MCP plugins, one click to canvas nodes</sub>
+      <br /><sub><b>Plugin marketplace</b> — 20 MCP plugins, one click to canvas nodes</sub>
     </td>
     <td width="50%" align="center">
       <img src="images/template_en.png" alt="Template library" />
@@ -282,7 +282,7 @@ MacRPA
 │   ├── views/canvas/       Canvas (React Flow) / node rendering / inspector / file tree
 │   ├── components/         Sheets, command palette, variable completion, AI assistant…
 │   └── lib/                API layer, node catalog (single source of truth), i18n
-├── src-tauri/              Tauri 2 shell + 113 #[tauri::command] handlers
+├── src-tauri/              Tauri 2 shell + 123 #[tauri::command] handlers
 └── crates/
     ├── macrpa-core/        Flow model, execution engine, expressions, AI, browser, Android ADB, MCP, templates, scheduling
     ├── macrpa-platform/    AX, screenshots, CGEvent, permission checks, AppKit bridges, Keychain FFI
@@ -335,7 +335,7 @@ npm install
 npm run tauri:dev      # dev mode (with the Rust backend)
 npm run tauri:build    # bundle .app / .dmg
 npm run check          # node inventory contract + TS types
-cargo test --workspace # 926 unit tests
+cargo test --workspace # 932 unit tests
 ```
 
 Other useful commands:
@@ -353,7 +353,7 @@ npm run sign:app       # sign the .app with a stable certificate (ends permissio
 
 | Item | Result |
 | --- | --- |
-| Unit tests | **926 passing** (core 749 / app 123 / platform 48 / ax 2 / office 4; 11 ignored) |
+| Unit tests | **932 passing** (core 756 / app 123 / platform 47 / ax 2 / office 4; 12 ignored) |
 | `npm run check` | Node inventory contract (catalog ↔ flow.rs ↔ engine ↔ doc counts) + TS types |
 | `npm run audit:nodes` | Per-node availability audit (deps, permissions, config) |
 
@@ -459,7 +459,6 @@ import / export and snapshot restore support.
 | Document | Contents |
 | --- | --- |
 | [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
-| [功能总览.md](功能总览.md) | Feature map + the full 116-node catalog + test route (most complete; in Chinese) |
 | [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
 | [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
 

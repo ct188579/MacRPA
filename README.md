@@ -10,7 +10,7 @@
 
 [![Version](https://img.shields.io/badge/version-0.1.0-emerald)](https://github.com/ct188579/MacRPA/releases)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)](https://github.com/ct188579/MacRPA#readme)
-[![Tests](https://img.shields.io/badge/tests-926%20passing-green)](https://github.com/ct188579/MacRPA/actions)
+[![Tests](https://img.shields.io/badge/tests-932%20passing-green)](https://github.com/ct188579/MacRPA/actions)
 [![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](LICENSE)
 
 **macOS 原生可视化自动化工作台** —— 拖拽节点连成流程图，可录制、可定时、
@@ -40,10 +40,10 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 | Bundle ID | `com.macrpa.app` |
 | 可用节点 | **116** 个（9 大类，另有 1 个占位节点） |
 | 触发器 | **7 种** + `macrpa://` 深链 |
-| MCP 插件 | **22** 个一键预设 |
+| MCP 插件 | **20** 个一键预设 |
 | 安装包大小 | ≈ 20 MB DMG（无 Electron） |
-| 后端命令 | 113 个 `#[tauri::command]` 处理器 |
-| 单元测试 | **926** 个（`cargo test --workspace` 全绿） |
+| 后端命令 | 123 个 `#[tauri::command]` 处理器 |
+| 单元测试 | **932** 个（`cargo test --workspace` 全绿） |
 | 服务器 / 遥测 | 无——完全本地 |
 | 许可证 | AGPL-3.0 + 商业双授权（见[许可证与定价](#许可证与定价)） |
 
@@ -70,9 +70,9 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 - **深度 AI 集成**：五类模型（对话 / 生图 / 生视频 / 向量化 / 验证码 OCR）；RPABot
   独立对话页（历史会话、模型切换、**语音输入**），能搭流程也能修流程，
   Agent 循环（观察 → 决策 → 执行 → 交付）
-- **可扩展**：22 个 MCP 插件预设一键变成画布节点；一个 JSON 文件即可定义自定义节点
+- **可扩展**：20 个 MCP 插件预设一键变成画布节点；一个 JSON 文件即可定义自定义节点
 
-### 节点：116 个可用（9 大类）
+### 116 个可用节点（9 大类）
 
 | 分类 | 数量 | 示例 |
 | --- | --- | --- |
@@ -80,11 +80,11 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 | 数据 | 12 | 设置变量、计算、正则提取、JSON 解析、表格筛选 / 排序 / 去重 / 分组 / 连接、数据库 |
 | 控制流 | 8 | 条件、循环、并行、等待直到、跳出 / 继续、Agent 路由 |
 | 系统 | 31 | 打开 App、HTTP、WebSocket、SSH、Shell、AppleScript、文件操作、窗口管理、截图、Spotlight、剪贴板、电源控制、压缩 / 解压、文件夹对比、Android 手机操作 |
-| 工具 | 13 | M3U8 下载、二维码、随机密码、模拟数据、敏感词检查、站点监测、站点抓取 |
+| 工具 | 12 | M3U8 下载、二维码、随机密码、模拟数据、敏感词检查、站点监测、站点抓取 |
 | AI | 15 | AI 对话、AI 生图、AI 生视频、OCR、视觉点击、批量表格处理、Agent（5 个节点）、子 Agent、向量库、百度翻译 |
 | 浏览器 | 19 | 打开页面、点击、输入、执行 JS、读取页面、提取表格、请求拦截、网络捕获、视觉回归、Cookie |
 | 人机协作 | 6 | 系统通知、Bark 推送、Webhook 推送（企业微信 / 飞书 / Slack）、人工接管、邮件发送 / 接收 |
-| 扩展 | 3 | 子流程、MCP 插件调用 |
+| 扩展 | 2 | 子流程、MCP 插件调用 |
 
 > 共 117 个条目：**116 个可用** + 1 个占位。「移到废纸篓 / 清倒废纸篓 / 关机 /
 > 重启 / 注销 / 发邮件」等破坏性节点，建议先在演练模式里验证。
@@ -130,9 +130,9 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 
 ### MCP 与扩展
 
-- **22 个 MCP 插件预设**：filesystem、memory、sqlite、office-excel / word / pdf、
-  time、markitdown、sequential-thinking、context7、git、fetch、firecrawl、
-  github、tavily、amap、lark、notion、playwright、chrome-devtools、puppeteer……
+- **20 个 MCP 插件预设**：filesystem、memory、sqlite、office-excel / word / pdf、
+  time、markitdown、sequential-thinking、context7、everything、git、fetch、
+  firecrawl、tavily、amap、lark、notion、playwright、chrome-devtools
 - 插件市场安装 → 测试连接 → 生成参数可编辑的 `mcp_call` 画布节点
 - **自定义节点**：一个 JSON 文件定义新节点；设置里可导入 / 导出
 
@@ -164,7 +164,7 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
   <tr>
     <td width="50%" align="center">
       <img src="images/marketplace_zh.png" alt="插件市场" />
-      <br /><sub><b>插件市场</b> —— 22 个 MCP 插件一键装成画布节点</sub>
+      <br /><sub><b>插件市场</b> —— 20 个 MCP 插件一键装成画布节点</sub>
     </td>
     <td width="50%" align="center">
       <img src="images/template_zh.png" alt="模板库" />
@@ -256,7 +256,7 @@ MacRPA
 │   ├── views/canvas/       画布（React Flow）/ 节点渲染 / 检查器 / 文件树
 │   ├── components/         抽屉面板、命令面板、变量补全、AI 助手……
 │   └── lib/                API 层、节点目录（唯一事实源）、i18n
-├── src-tauri/              Tauri 2 壳 + 113 个 #[tauri::command] 处理器
+├── src-tauri/              Tauri 2 壳 + 123 个 #[tauri::command] 处理器
 └── crates/
     ├── macrpa-core/        流程模型、执行引擎、表达式、AI、浏览器、MCP、模板、调度
     ├── macrpa-platform/    AX、截图、CGEvent、权限检查、AppKit 桥、钥匙串 FFI
@@ -308,7 +308,7 @@ npm install
 npm run tauri:dev      # 开发模式（带 Rust 后端）
 npm run tauri:build    # 打包 .app / .dmg
 npm run check          # 节点清单契约检查 + TS 类型
-cargo test --workspace # 926 个单元测试
+cargo test --workspace # 932 个单元测试
 ```
 
 其他常用命令：
@@ -326,7 +326,7 @@ npm run sign:app       # 用稳定证书签名 .app（终结重复授权）
 
 | 项目 | 结果 |
 | --- | --- |
-| 单元测试 | **926 通过**（core 749 / app 123 / platform 48 / ax 2 / office 4；11 个 ignored） |
+| 单元测试 | **932 通过**（core 756 / app 123 / platform 47 / ax 2 / office 4；12 个 ignored） |
 | `npm run check` | 节点清单契约（前端目录 ↔ flow.rs ↔ 引擎 ↔ 文档数字）+ TS 类型 |
 | `npm run audit:nodes` | 逐节点可用性审计（依赖、权限、配置） |
 
@@ -376,6 +376,7 @@ MacRPA 采用**双授权**：AGPL-3.0 + 商业授权（完整文本见 [LICENSE]
   （含公司内部使用）
 - 团队授权的核心价值是**全员合规证明**：采购与法务流程直接可用
 - 购买后交付《商业授权证书》与《授权协议》，电子版发送
+- 以 AGPL-3.0 分发时，请保留版权声明与完整许可证文本，不要移除或改动原始授权信息
 
 **购买与询价**
 
@@ -416,7 +417,6 @@ MacRPA 采用**双授权**：AGPL-3.0 + 商业授权（完整文本见 [LICENSE]
 | 文档 | 内容 |
 | --- | --- |
 | [在线教程](https://www.macrpa.cn/#/tutorial/introduction) | 官网教程：安装、节点、触发器、实战（中英双语） |
-| [功能总览.md](功能总览.md) | 功能地图 + 116 节点全目录 + 自测路线（最全） |
 | [docs-content/](docs-content/) | 教程正文与节点参数参考（唯一事实源；加节点 / 插件后手动同步官网与 AI 手册） |
 | [LICENSE](LICENSE) | 双授权声明 + AGPL-3.0 全文 |
 
