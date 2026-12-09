@@ -1,442 +1,486 @@
 <div align="center">
 
-简体中文 · [English](README.en.md)
+**English** · [简体中文](README.zh.md)
 
 # MacRPA
 
 <img src="images/icon.png" width="120" alt="MacRPA" />
 
-**把重复的事，交给一条画好的流程。**
+**Give the repetitive stuff to a flow you drew once.**
 
 [![Version](https://img.shields.io/badge/version-1.0.0-emerald)](https://github.com/ct188579/MacRPA/releases)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)](https://github.com/ct188579/MacRPA#readme)
 [![Tests](https://img.shields.io/badge/tests-932%20passing-green)](https://github.com/ct188579/MacRPA/actions)
 [![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](LICENSE)
 
-**macOS 原生可视化自动化工作台** —— 拖拽节点连成流程图，可录制、可定时、
-可热键触发、可让 AI 帮你搭。本地运行，无服务器、无遥测。
+**Visual automation workbench for macOS** — drag nodes onto a canvas and wire them
+into flows; record real actions, trigger by schedule / hotkey / webhook / email,
+and let AI build or fix flows for you. Runs locally, no server, no telemetry.
 
-**官网：<https://www.macrpa.cn>**
+**Website: <https://www.macrpa.cn>**
 
-[官网首页](https://www.macrpa.cn) · [下载](#下载) · [功能](#功能特性) · [技术栈](#技术栈) ·
-[许可证与定价](#许可证与定价) · [文档](#文档)
+[Website](https://www.macrpa.cn) · [Download](#download) · [Features](#features) · [Tech Stack](#tech-stack) ·
+[License & Pricing](#license--pricing) · [Docs](#documentation)
 
 </div>
 
 ---
 
-## 简介
+## Introduction
 
-MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**：读取其他应用的
-辅助功能（AX）元素树，让你把「点击、输入、读表格、浏览器、AI」在画布上连成流程，
-也能用 ADB 直接驱动 USB / 无线连接的 Android 手机，
-再交给定时任务、全局热键、Webhook 或收到的邮件去触发。基于 **Tauri 2 + Rust**
-构建——安装包约 20 MB，无 Electron、无遥测，数据永不离开你的电脑。
+MacRPA is an **RPA (robotic process automation) workbench** for macOS. It reads
+other apps' accessibility (AX) element trees, lets you wire "click, type, read
+tables, browser, AI" into a flow on a canvas, and can drive Android phones over
+USB or wireless ADB as well — then hands execution to schedules, global hotkeys,
+webhooks or inbound email. Built with **Tauri 2 + Rust** — the
+installer is about 20 MB, no Electron, no telemetry, and your data never leaves
+your machine.
 
-| 项目 | 值 |
+| Item | Value |
 | --- | --- |
-| 当前版本 | v1.0.0 |
-| 平台 | macOS 13.0+（Apple Silicon） |
+| Current version | v1.0.0 |
+| Platform | macOS 13.0+ (Apple Silicon) |
 | Bundle ID | `com.macrpa.app` |
-| 可用节点 | **116** 个（9 大类，另有 1 个占位节点） |
-| 触发器 | **7 种** + `macrpa://` 深链 |
-| MCP 插件 | **20** 个一键预设 |
-| 安装包大小 | ≈ 20 MB DMG（无 Electron） |
-| 后端命令 | 123 个 `#[tauri::command]` 处理器 |
-| 单元测试 | **932** 个（`cargo test --workspace` 全绿） |
-| 服务器 / 遥测 | 无——完全本地 |
-| 许可证 | AGPL-3.0 + 商业双授权（见[许可证与定价](#许可证与定价)） |
+| Available nodes | **116** (9 categories, plus 1 placeholder stub) |
+| Triggers | **7 trigger types** + `macrpa://` deep links |
+| MCP plugins | **20** one-click presets |
+| Installer size | ≈ 20 MB DMG (no Electron) |
+| Backend commands | 123 `#[tauri::command]` handlers |
+| Unit tests | **932** (all green via `cargo test --workspace`) |
+| Server / telemetry | None — fully local |
+| License | AGPL-3.0 + commercial dual license (see [License & Pricing](#license--pricing)) |
 
 ---
 
-## 功能特性
+## Features
 
-### 亮点
+### Highlights
 
-- **可视化编排**：拖拽节点连成流程图，支持分支、汇合、并行、循环与子流程；
-  `$` 变量补全、50 步撤销重做、**编辑自动保存**（内容与画布位置都会落盘，⌘S 可立即保存）、保存前校验
-- **模板库**：17 条官方模板一键复制成流程；画布上任意一条调好的流程也能
-  「创建模板」另存，之后从模板库直接复制（不带走定时 / 热键触发器）
-- **录制**：录制真实的鼠标 / 键盘操作自动生成流程；录制前会检查「安全输入」状态
-- **Android 手机自动化**：通过 ADB 直接控制 USB / 无线连接的手机或平板——
-  启动应用、点击控件或坐标、输入、滑动、按键、读取界面文本、截图，
-  不需要在手机上安装常驻代理
-- **真调试器**：断点支持条件表达式与命中计数，暂停时可修改变量，支持单步 /
-  继续 / 从任意节点运行；另有**演练模式**（只解析不执行，零副作用）安全试跑
-- **8 种启动方式**：手动、cron 定时（launchd）、文件夹监听、全局热键、
-  Webhook、收邮件、登录项、`macrpa://` 深链
-- **本地优先**：密钥存入 macOS 钥匙串，流程 / 设置 / 历史都是本地文件，
-  OCR 用系统 Vision 框架——完全离线
-- **深度 AI 集成**：五类模型（对话 / 生图 / 生视频 / 向量化 / 验证码 OCR）；RPABot
-  独立对话页（历史会话、模型切换、**语音输入**），能搭流程也能修流程，
-  Agent 循环（观察 → 决策 → 执行 → 交付）
-- **可扩展**：20 个 MCP 插件预设一键变成画布节点；一个 JSON 文件即可定义自定义节点
+- **Visual orchestration**: drag nodes and wire them into graphs with branches,
+  merges, parallelism, loops and sub-flows; `$` variable completion, 50-step
+  undo/redo, **autosave** for both flow content and canvas positions (⌘S saves
+  immediately), validation before saving
+- **Template library**: 17 built-in templates copy into a flow in one click; any
+  tuned flow on the canvas can be saved as a template (triggers are not carried
+  over) and reused from the library
+- **Recording**: record real mouse/keyboard actions and generate a flow
+  automatically; checks Secure Input state before recording
+- **Android over ADB**: drive a USB or wirelessly connected phone / tablet —
+  launch apps, tap a control or coordinate, type, swipe, press keys, read UI
+  text, take screenshots; no on-device agent required
+- **A real debugger**: breakpoints with conditional expressions and hit counts,
+  editable variables while paused, step / continue / run-from-any-node; plus a
+  **rehearsal mode** (parse-only, no side effects) for safe dry runs
+- **8 ways to start a flow**: manual, cron schedules (launchd), folder watches,
+  global hotkeys, webhooks, inbound email, login item, `macrpa://` deep links
+- **Local-first**: secrets in the macOS Keychain, flows / settings / history as
+  local files, OCR via the system Vision framework — fully offline
+- **Deep AI integration**: five model tiers (chat / image / video / embedding /
+  captcha OCR), a standalone RPABot chat page (session history, model switching,
+  **voice input**) that builds and repairs flows, and Agent loops (observe →
+  decide → act → deliver)
+- **Extensible**: 20 MCP plugin presets become canvas nodes in one click; define
+  custom nodes with a single JSON file
 
-### 116 个可用节点（9 大类）
+### Nodes: 116 available (9 categories)
 
-| 分类 | 数量 | 示例 |
+| Category | Count | Examples |
 | --- | --- | --- |
-| 界面操作 | 11 | 点击、输入文本、读取文本、拖拽、找图点击、滚动、断言 |
-| 数据 | 12 | 设置变量、计算、正则提取、JSON 解析、表格筛选 / 排序 / 去重 / 分组 / 连接、数据库 |
-| 控制流 | 8 | 条件、循环、并行、等待直到、跳出 / 继续、Agent 路由 |
-| 系统 | 31 | 打开 App、HTTP、WebSocket、SSH、Shell、AppleScript、文件操作、窗口管理、截图、Spotlight、剪贴板、电源控制、压缩 / 解压、文件夹对比、Android 手机操作 |
-| 工具 | 12 | M3U8 下载、二维码、随机密码、模拟数据、敏感词检查、站点监测、站点抓取 |
-| AI | 15 | AI 对话、AI 生图、AI 生视频、OCR、视觉点击、批量表格处理、Agent（5 个节点）、子 Agent、向量库、百度翻译 |
-| 浏览器 | 19 | 打开页面、点击、输入、执行 JS、读取页面、提取表格、请求拦截、网络捕获、视觉回归、Cookie |
-| 人机协作 | 6 | 系统通知、Bark 推送、Webhook 推送（企业微信 / 飞书 / Slack）、人工接管、邮件发送 / 接收 |
-| 扩展 | 2 | 子流程、MCP 插件调用 |
+| UI automation | 11 | click, type text, read text, drag, find-image click, scroll, assert |
+| Data | 12 | set variable, compute, regex extract, JSON parse, table filter / sort / dedupe / group / join, database |
+| Control flow | 8 | condition, loop, parallel, wait-until, break / continue, agent routing |
+| System | 31 | open app, HTTP, WebSocket, SSH, shell, AppleScript, file ops, window management, screenshot, Spotlight, clipboard, power control, zip / unzip, folder diff, Android phone |
+| Utilities | 12 | M3U8 download, QR code, random password, mock data, sensitive-word check, site check, site scraper |
+| AI | 15 | AI chat, AI image, AI video, OCR, vision click, batch table processing, agent (5 nodes), sub-agent, vector store, Baidu Translate |
+| Browser | 19 | open page, click, type, run JS, read page, extract tables, request interception, network capture, visual regression, cookies |
+| Human-in-the-loop | 6 | system notification, Bark push, webhook push (WeCom / Feishu / Slack), human takeover, email send / receive |
+| Extensions | 2 | sub-flow, MCP plugin call |
 
-> 共 117 个条目：**116 个可用** + 1 个占位。「移到废纸篓 / 清倒废纸篓 / 关机 /
-> 重启 / 注销 / 发邮件」等破坏性节点，建议先在演练模式里验证。
+> 117 entries in total: **116 usable** + 1 placeholder stub. Destructive nodes
+> (move to trash, empty trash, shut down, restart, log out, send email, …)
+> should be verified in rehearsal mode first.
 
-### 触发器
+### Triggers
 
-| 触发器 | 说明 |
+| Trigger | Description |
 | --- | --- |
-| 手动 | 从画布运行，或从任意节点开始跑 |
-| 定时 | cron 表达式（经 launchd），支持并发策略与重试 |
-| 文件夹监听 | 目录里出现新文件时触发 |
-| 全局热键 | 系统级快捷键运行流程 |
-| Webhook | HTTP 回调触发 |
-| 邮件 | 监听 IMAP 邮箱，按主题 / 发件人匹配 |
-| 登录项 | 登录时启动 |
-| 深链 | `macrpa://` 或 `#flows/<id>` 直接打开流程 |
+| Manual | Run from the canvas, or start from any node |
+| Schedule | cron expressions (via launchd), with concurrency policy and retries |
+| Folder watch | Fires when a new file appears in a directory |
+| Global hotkey | System-wide shortcut to run a flow |
+| Webhook | Triggered by an HTTP callback |
+| Email | Watches an IMAP mailbox, matches by subject / sender |
+| Login item | Launches on login |
+| Deep link | `macrpa://` or `#flows/<id>` opens a flow directly |
 
-### Android 手机自动化（ADB）
+### Android automation (ADB)
 
-一个「Android 手机操作」节点覆盖 7 种动作：**启动应用**（包名）、**点击**
-（屏幕坐标 / 文本 / 资源 ID / 无障碍描述）、**输入文本**、**滑动**、**按键**
-（BACK / HOME / ENTER 等）、**读取界面文本**（可存入变量）、**截图**（可指定保存路径）。
+A single "Android phone" node covers 7 actions: **launch app** (package),
+**tap** (screen coordinate / text / resource ID / content description), **type**,
+**swipe**, **press key** (BACK / HOME / ENTER, …), **read UI text** (into a
+variable) and **screenshot** (to a chosen path).
 
-- **准备**：安装 Android SDK Platform-Tools，把 `adb` 放进 PATH；手机开启
-  「开发者选项 → USB 调试」，连接后在手机上授权这台电脑。运行 `adb devices`
-  确认状态是 `device`（`unauthorized` = 还没授权）
-- **选设备**：属性面板会列出 `adb devices` 里的设备，多个设备同时连接时每个节点填各自的序列号；
-  USB 与 `adb connect` 的无线调试都支持
-- **定位**：按控件定位时走 UIAutomator，控件还没出现会按「等待控件超时」每 400ms 重试；
-  游戏 / 自绘界面拿不到控件树时改用坐标点击
-- **限制**：`adb shell input text` 对中文、表情和部分特殊字符支持有限；读取文本需要界面
-  暴露可访问性节点
+- **Setup**: install Android SDK Platform-Tools and put `adb` on your PATH, enable
+  Developer options → USB debugging on the phone, connect and approve the
+  authorization prompt. `adb devices` must show `device` (`unauthorized` means
+  this computer hasn't been approved yet)
+- **Pick a device**: the inspector lists devices from `adb devices`; with several
+  phones attached, give each node its own serial. USB and `adb connect` wireless
+  debugging both work
+- **Locators**: control-based taps/reads use UIAutomator and retry every 400 ms
+  until the "wait for control" timeout; games and custom-drawn UIs may expose no
+  control tree, so fall back to coordinates
+- **Limits**: `adb shell input text` handles Chinese, emoji and some special
+  characters poorly; reading text requires accessible nodes
 
 ### AI
 
-- **五类模型**：对话 / 生图 / 生视频 / 向量化 / 验证码 OCR，各自独立配置端点、模型与 API Key
-  （OpenAI 兼容），支持字段级回退
-- **AI 助手**：用自然语言搭流程或改流程，感知当前画布；结果直接存进工作区文件夹
-- **Agent 节点**：观察 → 决策 → 执行 → 交付循环，子 Agent 交接与记忆
-- **视觉**：OCR（系统 Vision，离线）、验证码识别（优先用「验证码模型」看图，没配时回落系统 OCR）、
-  视觉点击、AI 生图 / 生视频（需配置对应模型）
-- **百度翻译**：通用文本翻译与 LLM 翻译节点
+- **Five model tiers**: chat / image / video / embedding / captcha OCR, each with
+  its own endpoint, model and API key (OpenAI-compatible), with field-level fallback
+- **RPABot**: a standalone chat page (session history, model switching, **voice
+  input**) that builds or modifies flows in natural language, aware of the
+  current canvas; results are saved straight into the workspace folder
+- **Agent nodes**: observe → decide → act → deliver loops, sub-agent handoff
+  and memory
+- **Vision**: OCR (system Vision, offline), captcha recognition (uses the
+  "Captcha model" to read the image, falling back to system OCR when unset),
+  vision-based clicking, AI image / video generation (requires the corresponding model)
+- **Baidu Translate**: general text translation and LLM translation nodes
 
-### MCP 与扩展
+### MCP & extensions
 
-- **20 个 MCP 插件预设**：filesystem、memory、sqlite、office-excel / word / pdf、
-  time、markitdown、sequential-thinking、context7、everything、git、fetch、
-  firecrawl、tavily、amap、lark、notion、playwright、chrome-devtools
-- 插件市场安装 → 测试连接 → 生成参数可编辑的 `mcp_call` 画布节点
-- **自定义节点**：一个 JSON 文件定义新节点；设置里可导入 / 导出
-
----
-
-## 下载
-
-从 [Releases](https://github.com/ct188579/MacRPA/releases/latest) 下载
-[`MacRPA_1.0.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_1.0.0_aarch64.dmg)
-（Apple Silicon，macOS 13+）。
-
-> **首次启动**：应用暂未做苹果签名公证，首次打开需要右键 → 打开，
-> 或在终端执行 `xattr -cr /Applications/MacRPA.app`。
-> 只需要一次——之后的应用内热更新不会再触发 Gatekeeper。
-
-**安装后请授予三项 macOS 权限**（辅助功能 / 屏幕录制 / 自动化）——见
-[权限](#权限macos)一节。内置「概览」页会带你逐项排查，并提供「重启应用」按钮。
+- **20 MCP plugin presets**: filesystem, memory, sqlite, office-excel / word /
+  pdf, time, markitdown, sequential-thinking, context7, everything, git, fetch,
+  firecrawl, tavily, amap, lark, notion, playwright, chrome-devtools
+- Install from the plugin marketplace → test the connection → get an `mcp_call`
+  canvas node with editable parameters
+- **Custom nodes**: define a new node in a single JSON file; import / export
+  from Settings
 
 ---
 
-## 系统要求
+## Download
 
-**硬性要求**：macOS 13.0 或更高，Apple Silicon（`aarch64`）。
+Grab [`MacRPA_1.0.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_1.0.0_aarch64.dmg)
+from [Releases](https://github.com/ct188579/MacRPA/releases/latest) (Apple Silicon, macOS 13+).
 
-> 预编译包目前仅提供 Apple Silicon 版本；暂无 Intel 版（可尝试从源码构建，
-> 但该路径未经测试）。
+> **First launch**: the app is not notarized yet, so right-click → Open, or run
+> `xattr -cr /Applications/MacRPA.app` in a terminal. You only do this once —
+> in-app hot updates never re-trigger Gatekeeper.
 
-> **macOS 26（Tahoe）已适配**：26+ 截图走 ScreenCaptureKit 原生路径（26 以下用
-> 系统 `screencapture`，同样正常）；未授权时明确报错提示授权，不会产出只含壁纸
-> 的假截图。如遇异常欢迎提 [Issue](https://github.com/ct188579/MacRPA/issues)。
+**After installing, grant three macOS permissions** (Accessibility / Screen
+Recording / Automation) — see the next section. The built-in Overview page walks
+you through troubleshooting and offers a "Restart App" button.
 
-### 运行时依赖
+---
 
-| 依赖 | 是否必须 | 说明 |
+## System Requirements
+
+**Hard requirement**: macOS 13.0 or later, Apple Silicon (`aarch64`).
+
+> Prebuilt binaries are Apple Silicon only for now; there is no Intel build yet
+> (you can try building from source, but that path is untested).
+
+> **macOS 26 (Tahoe) supported**: screenshots on 26+ go through ScreenCaptureKit
+> natively (older versions use the system `screencapture`, which behaves fine).
+> Without screen-recording permission you get a clear error instead of a
+> wallpaper-only snapshot. File an
+> [Issue](https://github.com/ct188579/MacRPA/issues) if anything looks off.
+
+### Runtime dependencies
+
+| Dependency | Needed? | Notes |
 | --- | --- | --- |
-| Rust | ❌ 不需要 | 拿到的是编译好的 `.app` |
-| Node.js 20+ | ⚠️ 可选 | 仅经 `npx` 启动的 MCP 插件需要（办公三插件已编译进主程序） |
-| uv | ⚠️ 可选 | 仅 Python 系 MCP 插件需要 |
-| Google Chrome / Edge | ⚠️ 可选 | CDP 模式的浏览器节点（Safari 走系统自带 WebDriver） |
-| ffmpeg | ⚠️ 可选 | 仅 M3U8 分片合并 / 转码需要 |
-| adb（Android Platform-Tools） | ⚠️ 可选 | 仅「Android 手机操作」节点需要；手机需开启 USB 调试并授权这台电脑 |
+| Rust | ❌ no | You get a compiled `.app` |
+| Node.js 20+ | ⚠️ optional | Only for MCP plugins launched via `npx` (the three office plugins are compiled in) |
+| uv | ⚠️ optional | Only for Python-based MCP plugins |
+| Google Chrome / Edge | ⚠️ optional | Browser nodes in CDP mode (Safari uses the system WebDriver) |
+| ffmpeg | ⚠️ optional | Only for M3U8 segment merging / transcoding |
+| adb (Android Platform-Tools) | ⚠️ optional | Only for the Android phone node; the phone must enable USB debugging and authorize this computer |
 
-其余依赖（curl、openssl、osascript、sqlite3、mdfind 等）macOS 自带。
+Everything else (curl, openssl, osascript, sqlite3, mdfind, …) ships with macOS.
 
 ---
 
-## 权限（macOS）
+## Permissions (macOS)
 
-MacRPA 需要三项系统权限，**缺一不可**：
+MacRPA needs three system permissions, **all of them**:
 
-| 权限 | 用途 | 受影响功能 |
+| Permission | Purpose | Affected features |
 | --- | --- | --- |
-| **辅助功能** | 读取 UI 元素树、合成鼠标 / 键盘（CGEvent） | 全部界面自动化节点、窗口管理、Agent |
-| **屏幕录制** | 截图用于找图匹配、OCR、视觉能力 | 截图、找图点击、OCR、视觉点击 |
-| **自动化** | 通过 Apple Events 控制其他应用 | AppleScript、快捷指令、部分邮件 / Office 操作 |
+| **Accessibility** | Read UI element trees, synthesize mouse/keyboard (CGEvent) | All UI automation nodes, window management, agent |
+| **Screen Recording** | Screen capture for image matching, OCR, vision | Screenshot, find-image click, OCR, vision click |
+| **Automation** | Control other apps via Apple Events | AppleScript, Shortcuts, some email / Office operations |
 
-**要点**：
+**Key points**:
 
-- 你授权的是安装好的 **`MacRPA.app` 本身**——不是终端，也不是 `node`
-- 屏幕录制**重启应用后才生效**（系统按进程启动判定一次）；重新授予辅助功能后
-  也建议重启一次
-- 每项权限同时用系统 API 和**跨进程能力探测**双重校验；
-  「概览 → 权限诊断」页会展示原始判定结果
-- 一旦拒绝过，macOS 不会再弹窗询问——请在 系统设置 → 隐私与安全性 里手动开启
-  （应用内有直达按钮）
+- You are authorizing the installed **`MacRPA.app` itself** — not Terminal, not `node`
+- Screen Recording takes effect **only after restarting the app** (the system
+  decides once per process launch); restarting is also recommended after
+  re-granting Accessibility
+- Each permission is checked with both the system API and a **cross-process
+  capability probe**; the Overview → "Permission diagnostics" page shows the
+  raw verdicts
+- Once denied, macOS never asks again — enable it manually in
+  System Settings → Privacy & Security (the app offers a direct button)
 
-**为什么每次安装都要重新授权？**
-应用目前是 ad-hoc 签名，每次构建的签名指纹（CDHash）都会变化，而 macOS 的
-权限记录（TCC）绑定在旧指纹上。这是平台机制，不是 bug。用稳定的代码签名证书
-签名即可根治：`npm run sign:app`。
+**Why must I re-grant permissions after every install?**
+The app is currently ad-hoc signed, so its signature fingerprint (CDHash)
+changes with every build, while macOS permission records (TCC) are bound to the
+old fingerprint. This is a platform mechanism, not a bug. Sign with a stable
+code-signing certificate and the problem goes away: `npm run sign:app`.
 
 ---
 
-## 技术栈
+## Tech Stack
 
-### 架构
+### Architecture
 
-![MacRPA 系统架构](images/macrpa-architecture.svg)
+![MacRPA architecture](images/macrpa-architecture-en.svg)
 
 ```
 MacRPA
-├── src/                    前端（React 18 + TypeScript + Vite）
-│   ├── views/              流程库、概览、录制器、定时任务、插件市场、设置……
-│   ├── views/canvas/       画布（React Flow）/ 节点渲染 / 检查器 / 文件树
-│   ├── components/         抽屉面板、命令面板、变量补全、AI 助手……
-│   └── lib/                API 层、节点目录（唯一事实源）、i18n
-├── src-tauri/              Tauri 2 壳 + 123 个 #[tauri::command] 处理器
+├── src/                    Frontend (React 18 + TypeScript + Vite)
+│   ├── views/              Flow library, overview, recorder, schedules, market, settings…
+│   ├── views/canvas/       Canvas (React Flow) / node rendering / inspector / file tree
+│   ├── components/         Sheets, command palette, variable completion, AI assistant…
+│   └── lib/                API layer, node catalog (single source of truth), i18n
+├── src-tauri/              Tauri 2 shell + 123 #[tauri::command] handlers
 └── crates/
-    ├── macrpa-core/        流程模型、执行引擎、表达式、AI、浏览器、MCP、模板、调度
-    ├── macrpa-platform/    AX、截图、CGEvent、权限检查、AppKit 桥、钥匙串 FFI
-    ├── macrpa-ax/          元素树快照与稳定选择器（打分定位）
-    └── macrpa-office/      Excel / Word / PDF 处理
+    ├── macrpa-core/        Flow model, execution engine, expressions, AI, browser, Android ADB, MCP, templates, scheduling
+    ├── macrpa-platform/    AX, screenshots, CGEvent, permission checks, AppKit bridges, Keychain FFI
+    ├── macrpa-ax/          Element-tree snapshots & stable selectors (scored locators)
+    └── macrpa-office/      Excel / Word / PDF processing
 ```
 
-### 选型
+### Choices
 
-| 层 | 选型 | 说明 |
+| Layer | Choice | Notes |
 | --- | --- | --- |
-| 前端 | React 18.3 + TypeScript 5.6 | Vite 5 构建 |
-| 画布 | `@xyflow/react`（React Flow 12） | 自定义节点、连线校验、缩放 / 平移 |
-| 样式 | Tailwind CSS 4 + Radix UI | shadcn 风格组件（cva / tailwind-merge / cmdk / sonner / lucide-react） |
-| 动画 | `motion` | 面板与状态过渡；`prefers-reduced-motion` 下自动降级 |
-| 桌面壳 | **Tauri 2**（WKWebView + Rust 后端） | 无 Electron；官方 deep-link / updater / process 插件 |
-| Rust workspace | Rust（edition 2021），4 个 crate | 见下表 |
-| 存储 | 本地 JSON（`~/Library/Application Support/MacRPA/`） | 流程、设置、运行历史、向量库、自定义节点 |
-| 密钥 | macOS 钥匙串（手写 SecItem FFI） | API Key 永不明文落盘 |
-| 浏览器自动化 | Chrome / Edge 走 **CDP**；Safari 走 `safaridriver` | 19 个浏览器节点共享一个会话 |
-| OCR | 系统 Vision 框架 + 可选验证码模型 | 默认离线；配了「验证码模型」时验证码图片才会发给该端点 |
-| AI 接口 | OpenAI 兼容端点 | 五类可配置（对话 / 生图 / 生视频 / 向量化 / 验证码 OCR） |
-| 更新 | `tauri-plugin-updater` + **minisign 签名校验** | 校验后原地替换；不重新触发 Gatekeeper |
-| i18n | 自研轻量 i18n | 中 / 英 |
+| Frontend | React 18.3 + TypeScript 5.6 | Built with Vite 5 |
+| Canvas | `@xyflow/react` (React Flow 12) | Custom nodes, edge validation, zoom/pan |
+| Styling | Tailwind CSS 4 + Radix UI | shadcn-style components (cva / tailwind-merge / cmdk / sonner / lucide-react) |
+| Animation | `motion` | Panel and status transitions; degrades under `prefers-reduced-motion` |
+| Desktop shell | **Tauri 2** (WKWebView + Rust backend) | No Electron; official deep-link / updater / process plugins |
+| Rust workspace | Rust (edition 2021), 4 crates | See crate table below |
+| Storage | Local JSON (`~/Library/Application Support/MacRPA/`) | Flows, settings, run history, vector store, custom nodes |
+| Secrets | macOS Keychain (hand-written SecItem FFI) | API keys never stored in plaintext |
+| Browser automation | Chrome / Edge via **CDP**; Safari via `safaridriver` | 19 browser nodes share one session |
+| OCR | System Vision framework + optional captcha model | Offline by default; captcha images are sent to that endpoint only when a captcha model is configured |
+| AI APIs | OpenAI-compatible endpoints | Five configurable tiers (chat / image / video / embedding / captcha OCR) |
+| Updates | `tauri-plugin-updater` + **minisign signature verification** | In-place replace after verification; Gatekeeper is not re-triggered |
+| i18n | Hand-rolled lightweight i18n | Chinese / English |
 
 ### Rust crates
 
-| Crate | 职责 |
+| Crate | Responsibility |
 | --- | --- |
-| `macrpa-core` | 流程模型、执行引擎（条件 / 循环 / 并行 / 子流程 / Agent）、手写表达式引擎、调度、AI 对话 / 生图 / 生视频 / 向量化 / 验证码 OCR、浏览器（CDP + WebDriver）、Android ADB、MCP 客户端、模板、百度翻译 |
-| `macrpa-platform` | 辅助功能（AX）、截图（CoreGraphics / CGWindowList）、CGEvent 输入合成、TCC 权限检查与修复、AppKit 桥、钥匙串 FFI |
-| `macrpa-ax` | 元素树快照、稳定选择器（打分定位 + 自愈） |
-| `macrpa-office` | Excel / Word / PDF 读写 |
+| `macrpa-core` | Flow model, execution engine (condition / loop / parallel / sub-flow / agent), hand-written expression engine, scheduling, AI chat / image / video / embedding / captcha OCR, browser (CDP + WebDriver), MCP client, templates, Baidu Translate |
+| `macrpa-platform` | Accessibility (AX), screenshots (CoreGraphics / CGWindowList), CGEvent input synthesis, TCC permission checks & repair, AppKit bridges, Keychain FFI |
+| `macrpa-ax` | Element-tree snapshots, stable selectors (scored locating + self-healing) |
+| `macrpa-office` | Excel / Word / PDF read & write |
 
-值得注意的 Rust 依赖：`reqwest 0.12`、`tokio`、`serde / serde_json`、
-`tungstenite`（WebSocket）、`image`（模板匹配）、`qrcode`、`aes / cbc`（HLS 解密）、
-`md-5`（翻译签名）、`core-foundation`（钥匙串）。
+Notable Rust dependencies: `reqwest 0.12`, `tokio`, `serde / serde_json`,
+`tungstenite` (WebSocket), `image` (template matching), `qrcode`,
+`aes / cbc` (HLS decryption), `md-5` (translate signing), `core-foundation`
+(Keychain).
 
 ---
 
-## 从源码构建
+## Building from Source
 
 ```bash
-# 前置：Rust 1.80+、Node.js 20+
+# Prereqs: Rust 1.80+, Node.js 20+
 git clone https://github.com/ct188579/MacRPA.git
 cd MacRPA
 npm install
 
-npm run tauri:dev      # 开发模式（带 Rust 后端）
-npm run tauri:build    # 打包 .app / .dmg
-npm run check          # 节点清单契约检查 + TS 类型
-cargo test --workspace # 932 个单元测试
+npm run tauri:dev      # dev mode (with the Rust backend)
+npm run tauri:build    # bundle .app / .dmg
+npm run check          # node inventory contract + TS types
+cargo test --workspace # 932 unit tests
 ```
 
-其他常用命令：
+Other useful commands:
 
 ```bash
-npm run dev            # 仅前端热更新（浏览器里用 mock 数据）
-npm run audit:nodes    # 逐节点可用性审计（依赖、权限、配置）
-npm run icon:make -- icon.png   # 从方形源图生成整套应用图标
-npm run sign:app       # 用稳定证书签名 .app（终结重复授权）
+npm run dev            # frontend hot reload only (mock data in the browser)
+npm run audit:nodes    # per-node availability audit (deps, permissions, config)
+npm run icon:make -- icon.png   # generate the full app icon set from a square source
+npm run sign:app       # sign the .app with a stable certificate (ends permission re-grants)
 ```
 
 ---
 
-## 测试与验证
+## Testing & Validation
 
-| 项目 | 结果 |
+| Item | Result |
 | --- | --- |
-| 单元测试 | **932 通过**（core 756 / app 123 / platform 47 / ax 2 / office 4；12 个 ignored） |
-| `npm run check` | 节点清单契约（前端目录 ↔ flow.rs ↔ 引擎 ↔ 文档数字）+ TS 类型 |
-| `npm run audit:nodes` | 逐节点可用性审计（依赖、权限、配置） |
+| Unit tests | **932 passing** (core 756 / app 123 / platform 47 / ax 2 / office 4; 12 ignored) |
+| `npm run check` | Node inventory contract (catalog ↔ flow.rs ↔ engine ↔ doc counts) + TS types |
+| `npm run audit:nodes` | Per-node availability audit (deps, permissions, config) |
 
 ---
 
-## 热更新
+## Hot Updates
 
-应用启动时自动检查更新，每个更新包都先经 **minisign 签名校验**（与苹果签名体系
-无关），再原地替换 `/Applications/MacRPA.app`。流程与设置不受影响，也不会重新
-触发 Gatekeeper。
-
----
-
-## 已知限制
-
-1. **安全输入**：密码框 / 1Password 激活期间，全局键盘监听会静默失效
-   （录制器启动前会检查该状态）
-2. **浏览器节点共享一个会话**：19 个浏览器节点驱动同一个浏览器实例；
-   用「切换标签页」节点换页签
-3. **演练模式例外**：「等待」「等待直到」在演练模式下仍会真实等待
-   （否则时序类流程没法验证）
-4. **Agent 节点开销大**：Agent 循环会反复调用模型——注意配额与循环上限
-5. **Android 输入中文**：`adb shell input text` 对中文、表情支持有限，中文输入建议
-   改用手机自带输入法配合坐标点击，或先复制再在手机上粘贴
-6. **Intel Mac**：暂无预编译包
+The app checks for updates on launch and verifies each package with a
+**minisign signature** (independent of Apple's signing) before replacing
+`/Applications/MacRPA.app` in place. Flows and settings survive, and Gatekeeper
+is not re-triggered.
 
 ---
 
-## 许可证与定价
+## Known Limitations
 
-MacRPA 采用**双授权**：AGPL-3.0 + 商业授权（完整文本见 [LICENSE](LICENSE)）。
-按 AGPL 触发场景分档，选适合你的那一档。全部为**一次性买断**：免费版是不限量
-的获客入口；商业授权对应的是**分发、集成与合规**三种真实需求。
+1. **Secure Input**: global keyboard listening silently stops while a password
+   field / 1Password is active (the recorder checks before starting)
+2. **Browser nodes share one session**: the 19 browser nodes drive a single
+   browser instance; use the "switch tab" node to change tabs
+3. **Rehearsal-mode exceptions**: "wait" / "wait until" still really wait in
+   rehearsal mode (otherwise timing flows cannot be validated)
+4. **Agent nodes are expensive**: agent loops call the model repeatedly — watch
+   your quota and loop limits
+5. **Android Chinese input**: `adb shell input text` handles Chinese and emoji
+   poorly; for CJK text, use the phone's own IME with coordinate taps, or copy
+   the text first and paste it on the phone
+6. **Intel Macs**: no prebuilt package yet
 
-| 档位 | 价格 | 说明 |
+---
+
+## License & Pricing
+
+MacRPA is **dual-licensed**: AGPL-3.0 + commercial (full text in [LICENSE](LICENSE)).
+Tiers follow the scenarios where AGPL obligations would actually trigger — pick
+the one that fits you. **All paid tiers are one-time buyouts**: the free tier is
+the unlimited funnel; the paid licenses exist for three real needs —
+**redistribution, integration and compliance**.
+
+| Tier | Price | Notes |
 | --- | --- | --- |
-| **免费开源** | **¥0**（永久免费） | 个人学习、开源项目、公司内部使用；全功能，修改与分发需遵守 AGPL-3.0 开源 |
-| **个人商用** | **¥249**（一次性买断） | 自由职业者、独立开发者；免 AGPL 义务，限 1 名使用者（不限本人设备数） |
-| **团队授权 · ≤10 人** | **¥1,499**（一次性买断） | 公司内部商用；全员合规证明（采购与法务直接可用）；免开源义务 |
-| **团队授权 · ≤50 人** | **¥3,999**（一次性买断） | 同上 |
-| **企业 / OEM** | **¥7,999**（一次性买断） | 集成到自家产品分发、SaaS 化；免 AGPL 义务，代码可自由修改 |
+| **Free / open source** | **¥0** — free forever | Personal learning, open-source projects, internal company use. All features; modifications & redistribution must follow AGPL-3.0 |
+| **Personal commercial** | **¥249** — one-time | Freelancers & independent developers; released from AGPL obligations; 1 named user (unlimited personal devices) |
+| **Team · up to 10 people** | **¥1,499** — one-time | Internal commercial use; company-wide compliance certificate (ready for procurement & legal); no open-source obligations |
+| **Team · up to 50 people** | **¥3,999** — one-time | Same as above |
+| **Enterprise / OEM** | **¥7,999** — one-time | Ship inside your own product or as SaaS; released from AGPL obligations; free to modify the code |
 
-**买断制说明**
+**About the buyout**:
 
-- 所有档位均为一次性买断：永久使用，功能更新全免费
-- 未购买商业授权时，本软件按 AGPL-3.0 提供——不分发、不对外提供服务即永久免费
-  （含公司内部使用）
-- 团队授权的核心价值是**全员合规证明**：采购与法务流程直接可用
-- 购买后交付《商业授权证书》与《授权协议》，电子版发送
-- 以 AGPL-3.0 分发时，请保留版权声明与完整许可证文本，不要移除或改动原始授权信息
+- Every tier is a one-time purchase: perpetual use, all future feature updates free
+- Without a commercial license, the software is provided under AGPL-3.0 — as
+  long as you neither redistribute it nor offer it as a service, it stays free
+  forever, **including internal company use**
+- The core value of a team license is the **company-wide compliance
+  certificate** — usable directly in procurement & legal workflows
+- After purchase you receive the *Commercial License Certificate* and the
+  *License Agreement*, delivered electronically
+- When redistributing under AGPL-3.0, keep the copyright notice and the full
+  license text intact; do not remove or alter the original licensing information
 
-**购买与询价**
-
-邮件请说明所需档位与授权抬头（公司名称或个人姓名），24 小时内回复：
+**Purchase / inquiries**: state the tier you need and the licensee name
+(company or individual) — replies within 24 hours.
 
 - [ct188579@gmail.com](mailto:ct188579@gmail.com)
 - [ct188579@163.com](mailto:ct188579@163.com)
 
-也欢迎通过文末微信 / QQ 二维码直接联系。
+Also reachable via [GitHub Issues](https://github.com/ct188579/MacRPA/issues)
+or the WeChat / QQ QR codes in [Contact & Support](#contact--support).
 
 ---
 
-## 常见问题
+## FAQ
 
-**为什么每次安装都要重新授权？**
-应用是 ad-hoc 签名，每次构建指纹（CDHash）都会变，而 macOS 的权限记录（TCC）
-绑定旧指纹。用稳定证书签名（`npm run sign:app`）即可终结这个循环。
+**Why must I re-grant permissions after every install?**
+The app is ad-hoc signed, so its fingerprint (CDHash) changes with every build
+while macOS permission records (TCC) are bound to the old one. Signing with a
+stable certificate (`npm run sign:app`) ends the cycle.
 
-**我的数据会被上传吗？**
-不会。流程、设置、历史都在你机器上；密钥进 macOS 钥匙串；零遥测。AI 节点只向
-**你自己配置的端点**发请求。
+**Is my data uploaded anywhere?**
+No. Flows, settings and history live on your machine; secrets go to the macOS
+Keychain; there is zero telemetry. AI nodes only send requests to **the
+endpoints you configure yourself**.
 
-**商用可以免费吗？**
-公司内部使用可以：只要不分发、不对外提供服务，按 AGPL-3.0 永久免费——含公司
-内部使用。需要付费的场景：再分发、集成进自家产品 / SaaS、或需要免除 AGPL 义务
-并拿到合规证明——见[许可证与定价](#许可证与定价)。
+**Can I use it commercially for free?**
+Yes for internal company use: as long as you don't redistribute the software or
+offer it as a (network) service, it stays free forever under AGPL-3.0 —
+including company-internal use. A paid license is needed for redistribution,
+bundling into your own product / SaaS, or when you need to be released from
+AGPL obligations with a compliance certificate — see [License & Pricing](#license--pricing).
 
-**支持 Intel Mac 吗？**
-预编译包目前只有 Apple Silicon。Intel 上从源码构建或许能成，但未测试。
+**Do you support Intel Macs?**
+Prebuilt packages are Apple Silicon only for now. Building from source on Intel
+may work but is untested.
 
-**流程是什么格式？能进版本控制吗？**
-流程是工作区文件夹里的本地 JSON 文件——对 Git 友好，支持导入 / 导出与快照恢复。
+**What format are flows in? Can they go into version control?**
+Flows are local JSON files inside your workspace folder — Git-friendly, with
+import / export and snapshot restore support.
 
 ---
 
-## 文档
+## Documentation
 
-| 文档 | 内容 |
+| Document | Contents |
 | --- | --- |
-| [在线教程](https://www.macrpa.cn/#/tutorial/introduction) | 官网教程：安装、节点、触发器、实战（中英双语） |
-| [docs-content/](docs-content/) | 教程正文与节点参数参考（唯一事实源；加节点 / 插件后手动同步官网与 AI 手册） |
-| [LICENSE](LICENSE) | 双授权声明 + AGPL-3.0 全文 |
+| [Online tutorial](https://www.macrpa.cn/#/tutorial/introduction) | Official tutorial: install, nodes, triggers, recipes (bilingual) |
+| [docs-content/](docs-content/) | Node parameter reference & tutorial text (single source of truth) |
+| [LICENSE](LICENSE) | Dual-license notice + full AGPL-3.0 text |
 
 ---
 
-## 参与贡献
+## Contributing
 
-欢迎提交 Issue 和 PR。
-
----
-
-## 免责声明
-
-- 本软件按「原样」提供，不含任何形式的担保；使用风险自负
-- 「移到废纸篓 / 清倒废纸篓 / 关机 / 重启 / 注销 / 发邮件 / SSH / Shell」等节点
-  具有破坏性或外部副作用——**务必先在演练模式里验证**
-- 使用抓取 / 采集节点时，请遵守目标站点 robots.txt 与当地法律
-- MacRPA 与 Apple Inc. 无关；macOS 和 Safari 是 Apple Inc. 的商标
+Issues and pull requests are welcome.
 
 ---
 
-## 联系与支持
+## Disclaimer
+
+- This software is provided "AS IS", without warranty of any kind; use at your
+  own risk
+- Nodes such as "move to trash / empty trash / shut down / restart / log out /
+  send email / SSH / shell" are destructive or have external effects — **always
+  verify them in rehearsal mode first**
+- When using scraping / fetching nodes, respect the target site's robots.txt and
+  applicable laws
+- MacRPA is not affiliated with Apple Inc.; macOS and Safari are trademarks of
+  Apple Inc.
+
+---
+
+## Contact & Support
 
 <table>
   <tr>
     <td width="33%" align="center">
-      <img src="images/vx_qr.jpg" width="220" alt="微信" />
-      <br /><sub><b>微信</b> —— 加好友</sub>
+      <img src="images/vx_qr.jpg" width="220" alt="WeChat" />
+      <br /><sub><b>WeChat</b> — add friend</sub>
     </td>
     <td width="33%" align="center">
       <img src="images/qq_qr.jpg" width="220" alt="QQ" />
-      <br /><sub><b>QQ</b> —— 加好友</sub>
+      <br /><sub><b>QQ</b> — add friend</sub>
     </td>
     <td width="33%" align="center">
-      <img src="images/gift.jpg" width="220" alt="赞赏码" />
-      <br /><sub><b>请作者喝杯咖啡 ☕</b> —— 赞赏码</sub>
+      <img src="images/gift.jpg" width="220" alt="Tip jar" />
+      <br /><sub><b>Buy the author a coffee ☕</b> — 请作者喝杯咖啡</sub>
     </td>
   </tr>
 </table>
 
-联系邮箱：
+Email:
 
 - [ct188579@gmail.com](mailto:ct188579@gmail.com)
 - [ct188579@163.com](mailto:ct188579@163.com)
 
-问题反馈与功能建议请到
-[GitHub Issues](https://github.com/ct188579/MacRPA/issues)；商业授权与购买询价
-也欢迎直接扫码或邮件联系。
-
-完整许可文本见 [LICENSE](LICENSE)（AGPL-3.0 官方全文 + 双授权声明）。
+Bug reports & feature requests go to
+[GitHub Issues](https://github.com/ct188579/MacRPA/issues); licensing &
+purchase inquiries are also welcome via email or the QR codes above.
 
 ---
 
 <div align="center">
 
-Copyright (c) 2026 MacRPA. 保留所有权利。
+Copyright (c) 2026 MacRPA. All rights reserved.
 
-简体中文 · [English](README.en.md)
+**English** · [简体中文](README.zh.md)
 
 </div>

@@ -111,12 +111,14 @@ function catalogLabel(type) {
  * 而不是假装通过）。
  */
 function scanDocumentedCounts() {
-  const files = ["README.md", "功能总结.md", "功能总览.md", ...listDocs()];
+  const files = ["README.md", "README.zh.md", "功能总结.md", "功能总览.md", ...listDocs()];
   const patterns = [
     /(\d+)\s*种(?:可用)?节点/g,
     /(\d+)\s*个可用节点/g,
     /可用\s*(\d+)\s*个节点/g,
     /\*\*(\d+)\s*个\*\*（前端面板）/g,
+    // 默认 README 是英文版，节点数写在概览表里：| Available nodes | **116** (…) |
+    /Available nodes\s*\|\s*\*\*(\d+)\*\*/g,
   ];
   const hits = [];
   for (const rel of files) {
