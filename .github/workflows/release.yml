@@ -39,19 +39,6 @@ jobs:
     permissions:
       contents: write
     runs-on: macos-latest
-    # 提到 job 级，后面用 env.<名字> != '' 决定签名 / 公证步骤跑不跑
-    env:
-      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
-      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
-      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
-      APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
-      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
     steps:
       - uses: actions/checkout@v4
 
@@ -73,22 +60,69 @@ jobs:
         run: npm install
 
       # updater 私钥是硬性要求：缺了热更新制品没有签名，应用会拒绝安装。
-      # Apple 凭据只警告：缺失就产出未公证包，不阻断发布。
-      - name: Verify signing secrets
+      - name: Verify updater signing key
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
         run: |
           if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
             echo "::error::缺少 TAURI_SIGNING_PRIVATE_KEY，热更新制品无法签名"
             exit 1
           fi
+
+      # Apple 凭据只在这一步读到，并且只在配齐时才写进后续步骤的环境。
+      #
+      # 不能把它们无条件塞进 env：tauri-bundler 判断"要不要导入 .p12"只看
+      # APPLE_CERTIFICATE 这个变量是否存在，空串也算，于是会去导入一份空证书，
+      # 打包直接失败（v1.0.0 第一次发布就是这么挂的）。
+      - name: Export Apple signing credentials
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+          APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
+        run: |
           if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$KEYCHAIN_PASSWORD" ]; then
-            echo "::warning::未配置 Apple 签名凭据：本次产出 ad-hoc 签名、未公证的安装包"
-          elif [ -z "$APPLE_API_KEY_CONTENT" ] && { [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; }; then
+            echo "::warning::未配置 Apple 签名凭据：产出 ad-hoc 签名、未公证的安装包"
+            exit 0
+          fi
+          if [ -z "$APPLE_API_KEY_CONTENT" ] && { [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; }; then
             echo "::warning::已配置签名证书但缺少公证凭据：安装包会签名但不会被公证"
           fi
 
+          add() {
+            if [ -n "$2" ]; then echo "$1=$2" >> "$GITHUB_ENV"; fi
+          }
+          add_multiline() {
+            if [ -n "$2" ]; then
+              {
+                echo "$1<<$1_EOF"
+                echo "$2"
+                echo "$1_EOF"
+              } >> "$GITHUB_ENV"
+            fi
+          }
+
+          add_multiline APPLE_CERTIFICATE "$APPLE_CERTIFICATE"
+          add APPLE_CERTIFICATE_PASSWORD "$APPLE_CERTIFICATE_PASSWORD"
+          add KEYCHAIN_PASSWORD "$KEYCHAIN_PASSWORD"
+          add APPLE_ID "$APPLE_ID"
+          add APPLE_PASSWORD "$APPLE_PASSWORD"
+          add APPLE_TEAM_ID "$APPLE_TEAM_ID"
+          add APPLE_API_KEY "$APPLE_API_KEY"
+          add_multiline APPLE_API_KEY_CONTENT "$APPLE_API_KEY_CONTENT"
+          add APPLE_API_ISSUER "$APPLE_API_ISSUER"
+
       - name: Import Apple Developer Certificate
-        if: env.APPLE_CERTIFICATE != ''
         run: |
+          if [ -z "${APPLE_CERTIFICATE:-}" ]; then
+            echo "未配置 Apple 签名凭据，跳过"
+            exit 0
+          fi
           echo "$APPLE_CERTIFICATE" | base64 --decode > certificate.p12
           security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
           security default-keychain -s build.keychain
@@ -100,8 +134,11 @@ jobs:
           rm -f certificate.p12
 
       - name: Resolve signing identity
-        if: env.APPLE_CERTIFICATE != ''
         run: |
+          if [ -z "${APPLE_CERTIFICATE:-}" ]; then
+            echo "未配置 Apple 签名凭据，跳过"
+            exit 0
+          fi
           CERT_ID=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application" | awk -F'"' '{print $2}' | head -1)
           if [ -z "$CERT_ID" ]; then
             echo "::error::钥匙串里没有 Developer ID Application 证书"
@@ -112,18 +149,23 @@ jobs:
 
       # 选了 API Key 公证才需要：把 .p8 内容落到临时文件，Tauri 用路径读取
       - name: Prepare App Store Connect API key
-        if: env.APPLE_API_KEY_CONTENT != ''
         run: |
+          if [ -z "${APPLE_API_KEY_CONTENT:-}" ]; then
+            echo "未配置 App Store Connect API Key，跳过"
+            exit 0
+          fi
           printf '%s' "$APPLE_API_KEY_CONTENT" > "$RUNNER_TEMP/AuthKey.p8"
           echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
           echo "已准备 App Store Connect API Key"
 
-      # 其余凭据已在 job 级 env 里；APPLE_SIGNING_IDENTITY / APPLE_API_KEY_PATH
-      # 由上面两步写进 GITHUB_ENV，会自动出现在这一步的环境里。
+      # 这里刻意不写任何 APPLE_*：没配凭据时它们必须不存在，
+      # 否则 tauri-bundler 会以为要做证书签名（见上面 Export 步骤的注释）。
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: "MacRPA v__VERSION__"
@@ -132,8 +174,11 @@ jobs:
           args: --target aarch64-apple-darwin
 
       - name: Verify signature & notarization
-        if: env.APPLE_CERTIFICATE != ''
         run: |
+          if [ -z "${APPLE_CERTIFICATE:-}" ]; then
+            echo "未配置 Apple 签名凭据，跳过签名 / 公证校验"
+            exit 0
+          fi
           APP=$(find target -type d -name "MacRPA.app" -path "*bundle/macos*" | head -1)
           DMG=$(find target -type f -name "*.dmg" -path "*bundle/dmg*" | head -1)
           echo "APP=$APP"; echo "DMG=$DMG"
