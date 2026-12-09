@@ -8,7 +8,7 @@
 
 **把重复的事，交给一条画好的流程。**
 
-[![Version](https://img.shields.io/badge/version-0.1.0-emerald)](https://github.com/ct188579/MacRPA/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-emerald)](https://github.com/ct188579/MacRPA/releases)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)](https://github.com/ct188579/MacRPA#readme)
 [![Tests](https://img.shields.io/badge/tests-932%20passing-green)](https://github.com/ct188579/MacRPA/actions)
 [![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](LICENSE)
@@ -35,7 +35,7 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 
 | 项目 | 值 |
 | --- | --- |
-| 当前版本 | v0.1.0 |
+| 当前版本 | v1.0.0 |
 | 平台 | macOS 13.0+（Apple Silicon） |
 | Bundle ID | `com.macrpa.app` |
 | 可用节点 | **116** 个（9 大类，另有 1 个占位节点） |
@@ -178,7 +178,7 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 ## 下载
 
 从 [Releases](https://github.com/ct188579/MacRPA/releases/latest) 下载
-[`MacRPA_0.1.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_0.1.0_aarch64.dmg)
+[`MacRPA_1.0.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_1.0.0_aarch64.dmg)
 （Apple Silicon，macOS 13+）。
 
 > **首次启动**：应用暂未做苹果签名公证，首次打开需要右键 → 打开，

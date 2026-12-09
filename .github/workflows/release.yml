@@ -1,18 +1,31 @@
-# 发布流水线：打 tag（如 v0.7.0）→ 自动构建 → 签名 → 发布 Release。
+# 发布流水线：打 tag（如 v1.0.0）→ 自动构建 →（配了凭据才）Developer ID 签名 + 公证 → 发布 Release。
 #
 # 产物（全部自动传到 GitHub Release）：
-#   - MacRPA_aarch64.dmg          手动首次安装用
-#   - MacRPA.app.tar.gz + .sig    热更新用（updater 增量制品）
-#   - latest.json                 应用检查更新读的清单（版本 / 下载地址 / 签名）
+#   - MacRPA_<版本>_aarch64.dmg           手动首次安装用
+#   - MacRPA_aarch64.app.tar.gz + .sig    热更新用（updater 增量制品）
+#   - latest.json                         应用检查更新读的清单（版本 / 下载地址 / 签名）
 #
-# 前置（一次性）：
-#   1. 仓库 Secrets 里配 TAURI_SIGNING_PRIVATE_KEY = ~/.tauri/macrpa-updater.key 的文件内容
-#      （TAURI_SIGNING_PRIVATE_KEY_PASSWORD 留空或删掉这行——当前密钥没设密码）
-#   2. 把 src-tauri/tauri.conf.json 里 endpoints 的 OWNER/REPO 换成真实仓库路径
-#   3. 推 tag：git tag v0.7.0 && git push origin v0.7.0
+# 必需的仓库 Secret：
+#   TAURI_SIGNING_PRIVATE_KEY           ~/.tauri/macrpa-updater.key 的文件内容
+#   TAURI_SIGNING_PRIVATE_KEY_PASSWORD  当前密钥未设密码，留空即可
 #
-# 注意：这台流水线只出 Apple Silicon（aarch64）包。要支持 Intel 再加一个
-# x86_64-apple-darwin 的 job（latest.json 的 platforms 键是 darwin-x86_64）。
+# 可选的 Apple 签名 / 公证 Secrets（配齐才走签名 + 公证 + staple）：
+#   APPLE_CERTIFICATE                   Developer ID Application 的 .p12 转 base64
+#   APPLE_CERTIFICATE_PASSWORD          导出 .p12 时设的密码
+#   KEYCHAIN_PASSWORD                   CI 临时钥匙串的随机密码（自己生成一个）
+#   APPLE_ID / APPLE_PASSWORD / APPLE_TEAM_ID
+#                                       Apple ID + App 专用密码（appleid.apple.com 生成）+ Team ID
+#   或改用 App Store Connect API Key：
+#   APPLE_API_KEY / APPLE_API_KEY_CONTENT / APPLE_API_ISSUER
+#
+# 没配 Apple 凭据时流水线照跑，产出 ad-hoc 签名、未公证的安装包：用户首次要「右键 → 打开」，
+# 且每次热更新后 CDHash 变化，辅助功能 / 屏幕录制 / 自动化权限需要重新授权。
+# 之后补上凭据，同一份流水线自动切到签名 + 公证，不必改代码。
+#
+# 注意：本应用必须控制其他应用、无法开启 App Sandbox，因此上不了 Mac App Store，
+# 只能走 Developer ID 分发（官网 / GitHub Release）。
+#
+# 只出 Apple Silicon（aarch64）包。要支持 Intel 再加一个 x86_64-apple-darwin job。
 
 name: Release
 
@@ -26,6 +39,19 @@ jobs:
     permissions:
       contents: write
     runs-on: macos-latest
+    # 提到 job 级，后面用 env.<名字> != '' 决定签名 / 公证步骤跑不跑
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+      APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      APPLE_API_KEY: ${{ secrets.APPLE_API_KEY }}
+      APPLE_API_KEY_CONTENT: ${{ secrets.APPLE_API_KEY_CONTENT }}
+      APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
     steps:
       - uses: actions/checkout@v4
 
@@ -46,16 +72,73 @@ jobs:
       - name: Install frontend dependencies
         run: npm install
 
+      # updater 私钥是硬性要求：缺了热更新制品没有签名，应用会拒绝安装。
+      # Apple 凭据只警告：缺失就产出未公证包，不阻断发布。
+      - name: Verify signing secrets
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::error::缺少 TAURI_SIGNING_PRIVATE_KEY，热更新制品无法签名"
+            exit 1
+          fi
+          if [ -z "$APPLE_CERTIFICATE" ] || [ -z "$KEYCHAIN_PASSWORD" ]; then
+            echo "::warning::未配置 Apple 签名凭据：本次产出 ad-hoc 签名、未公证的安装包"
+          elif [ -z "$APPLE_API_KEY_CONTENT" ] && { [ -z "$APPLE_ID" ] || [ -z "$APPLE_PASSWORD" ] || [ -z "$APPLE_TEAM_ID" ]; }; then
+            echo "::warning::已配置签名证书但缺少公证凭据：安装包会签名但不会被公证"
+          fi
+
+      - name: Import Apple Developer Certificate
+        if: env.APPLE_CERTIFICATE != ''
+        run: |
+          echo "$APPLE_CERTIFICATE" | base64 --decode > certificate.p12
+          security create-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security default-keychain -s build.keychain
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" build.keychain
+          security set-keychain-settings -t 3600 -u build.keychain
+          security import certificate.p12 -k build.keychain -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" build.keychain
+          security find-identity -v -p codesigning build.keychain
+          rm -f certificate.p12
+
+      - name: Resolve signing identity
+        if: env.APPLE_CERTIFICATE != ''
+        run: |
+          CERT_ID=$(security find-identity -v -p codesigning build.keychain | grep "Developer ID Application" | awk -F'"' '{print $2}' | head -1)
+          if [ -z "$CERT_ID" ]; then
+            echo "::error::钥匙串里没有 Developer ID Application 证书"
+            exit 1
+          fi
+          echo "APPLE_SIGNING_IDENTITY=$CERT_ID" >> "$GITHUB_ENV"
+          echo "签名身份：$CERT_ID"
+
+      # 选了 API Key 公证才需要：把 .p8 内容落到临时文件，Tauri 用路径读取
+      - name: Prepare App Store Connect API key
+        if: env.APPLE_API_KEY_CONTENT != ''
+        run: |
+          printf '%s' "$APPLE_API_KEY_CONTENT" > "$RUNNER_TEMP/AuthKey.p8"
+          echo "APPLE_API_KEY_PATH=$RUNNER_TEMP/AuthKey.p8" >> "$GITHUB_ENV"
+          echo "已准备 App Store Connect API Key"
+
+      # 其余凭据已在 job 级 env 里；APPLE_SIGNING_IDENTITY / APPLE_API_KEY_PATH
+      # 由上面两步写进 GITHUB_ENV，会自动出现在这一步的环境里。
       - name: Build and release
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: v__VERSION__
           releaseName: "MacRPA v__VERSION__"
-          releaseBody: ${{ github.event.head_commit.message }}
           releaseDraft: false
           prerelease: false
           args: --target aarch64-apple-darwin
+
+      - name: Verify signature & notarization
+        if: env.APPLE_CERTIFICATE != ''
+        run: |
+          APP=$(find target -type d -name "MacRPA.app" -path "*bundle/macos*" | head -1)
+          DMG=$(find target -type f -name "*.dmg" -path "*bundle/dmg*" | head -1)
+          echo "APP=$APP"; echo "DMG=$DMG"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          spctl -a -vv -t exec "$APP"
+          xcrun stapler validate "$APP"
+          xcrun stapler validate "$DMG"
+          spctl -a -vv -t install "$DMG"

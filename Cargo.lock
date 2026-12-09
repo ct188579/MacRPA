@@ -2699,7 +2699,7 @@ dependencies = [
 
 [[package]]
 name = "macrpa-app"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "block2",
@@ -2731,7 +2731,7 @@ dependencies = [
 
 [[package]]
 name = "macrpa-ax"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "macrpa-core",
  "macrpa-platform",
@@ -2742,7 +2742,7 @@ dependencies = [
 
 [[package]]
 name = "macrpa-core"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "aes",
  "base64 0.22.1",
@@ -2763,7 +2763,7 @@ dependencies = [
 
 [[package]]
 name = "macrpa-office"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "calamine",
  "docx-rs",
@@ -2778,7 +2778,7 @@ dependencies = [
 
 [[package]]
 name = "macrpa-platform"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "chrono",
  "macrpa-core",
@@ -4833,7 +4833,7 @@ dependencies = [
 
 [[package]]
 name = "spike"
-version = "0.1.0"
+version = "1.0.0"
 dependencies = [
  "macrpa-ax",
  "macrpa-core",

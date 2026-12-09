@@ -2656,7 +2656,7 @@ export function mockInvoke<T>(cmd: string, rawArgs: Record<string, unknown> = {}
 
     case "app_meta":
       return {
-        version: "0.1.0",
+        version: "1.0.0",
         data_dir: "（浏览器预览：localStorage）",
         flows_dir: "（浏览器预览：localStorage）",
         os_version: "预览模式",

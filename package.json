@@ -1,7 +1,7 @@
 {
   "name": "macrpa",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "license": "AGPL-3.0-only",
   "author": "MacRPA",
   "repository": {
@@ -20,6 +20,7 @@
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
     "sign:app": "bash scripts/sign-app.sh",
+    "release:mac": "bash scripts/release-mac.sh",
     "icon:make": "bash scripts/make-icon.sh",
     "smoke:office": "node scripts/smoke-office.mjs"
   },

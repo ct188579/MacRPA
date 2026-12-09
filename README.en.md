@@ -8,7 +8,7 @@
 
 **Give the repetitive stuff to a flow you drew once.**
 
-[![Version](https://img.shields.io/badge/version-0.1.0-emerald)](https://github.com/ct188579/MacRPA/releases)
+[![Version](https://img.shields.io/badge/version-1.0.0-emerald)](https://github.com/ct188579/MacRPA/releases)
 [![macOS](https://img.shields.io/badge/macOS-13%2B%20Apple%20Silicon-black)](https://github.com/ct188579/MacRPA#readme)
 [![Tests](https://img.shields.io/badge/tests-932%20passing-green)](https://github.com/ct188579/MacRPA/actions)
 [![License](https://img.shields.io/badge/license-AGPL--3.0%20%2B%20Commercial-blue)](LICENSE)
@@ -38,7 +38,7 @@ your machine.
 
 | Item | Value |
 | --- | --- |
-| Current version | v0.1.0 |
+| Current version | v1.0.0 |
 | Platform | macOS 13.0+ (Apple Silicon) |
 | Bundle ID | `com.macrpa.app` |
 | Available nodes | **116** (9 categories, plus 1 placeholder stub) |
@@ -198,7 +198,7 @@ variable) and **screenshot** (to a chosen path).
 
 ## Download
 
-Grab [`MacRPA_0.1.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_0.1.0_aarch64.dmg)
+Grab [`MacRPA_1.0.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_1.0.0_aarch64.dmg)
 from [Releases](https://github.com/ct188579/MacRPA/releases/latest) (Apple Silicon, macOS 13+).
 
 > **First launch**: the app is not notarized yet, so right-click → Open, or run
