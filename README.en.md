@@ -159,43 +159,6 @@ variable) and **screenshot** (to a chosen path).
 
 ---
 
-## Screenshots
-
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/home_en.png" alt="Visual canvas" />
-      <br /><sub><b>Visual canvas</b> — drag 116 node types onto the canvas and wire them into flows</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/ai_en.png" alt="RPABot" />
-      <br /><sub><b>RPABot</b> — describe a flow in one sentence; it builds it, takes voice input, and repairs it when it breaks</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/dashboard_en.png" alt="Overview" />
-      <br /><sub><b>Overview</b> — permission diagnostics, last runs and quick start</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/schedule_en.png" alt="Triggers" />
-      <br /><sub><b>Triggers</b> — launchd schedules / email / webhooks / global hotkeys</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/marketplace_en.png" alt="Plugin marketplace" />
-      <br /><sub><b>Plugin marketplace</b> — 20 MCP plugins, one click to canvas nodes</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/template_en.png" alt="Template library" />
-      <br /><sub><b>Template library</b> — ready-made flows for common scenarios</sub>
-    </td>
-  </tr>
-</table>
-
----
-
 ## Download
 
 Grab [`MacRPA_1.0.0_aarch64.dmg`](https://github.com/ct188579/MacRPA/releases/latest/download/MacRPA_1.0.0_aarch64.dmg)

@@ -138,43 +138,6 @@ MacRPA 是一款面向 macOS 的 **RPA（机器人流程自动化）工作台**�
 
 ---
 
-## 界面预览
-
-<table>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/home_zh.png" alt="可视化画布" />
-      <br /><sub><b>可视化画布</b> —— 116 个节点拖拽连线，分支 / 循环 / 并行随你搭</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/ai_zh.png" alt="RPABot" />
-      <br /><sub><b>RPABot</b> —— 一句话生成完整流程，支持语音输入，坏了还能让它自己修</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/dashboard_zh.png" alt="概览" />
-      <br /><sub><b>概览</b> —— 权限诊断、最近运行与快速开始，一眼见底</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/schedule_zh.png" alt="触发中心" />
-      <br /><sub><b>触发中心</b> —— launchd 定时 / 邮件 / Webhook / 全局热键</sub>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" align="center">
-      <img src="images/marketplace_zh.png" alt="插件市场" />
-      <br /><sub><b>插件市场</b> —— 20 个 MCP 插件一键装成画布节点</sub>
-    </td>
-    <td width="50%" align="center">
-      <img src="images/template_zh.png" alt="模板库" />
-      <br /><sub><b>官方模板库</b> —— 常见场景开箱即用，也能把当前流程另存为模板</sub>
-    </td>
-  </tr>
-</table>
-
----
-
 ## 下载
 
 从 [Releases](https://github.com/ct188579/MacRPA/releases/latest) 下载
